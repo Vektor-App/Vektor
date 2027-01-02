@@ -9,6 +9,7 @@ import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/ui/app_scope.dart';
 import 'package:vektor_app/src/ui/day_grid.dart';
 import 'package:vektor_app/src/ui/feed/payout_road.dart';
+import 'package:vektor_app/src/ui/payout/corridor_line.dart';
 import 'package:vektor_core/vektor_core.dart';
 import 'package:vektor_sync/vektor_sync.dart';
 
@@ -264,6 +265,21 @@ void main() {
         expect(freeBalance.usual.minor, usual);
         expect(freeBalance.cautious.minor, cautious);
       }
+      List<(int, int)> lines() => [
+        for (final line in tester.widgetList<CorridorLine>(
+          find.descendant(
+            of: find.byType(PayoutRoad),
+            matching: find.byType(CorridorLine),
+          ),
+        ))
+          (line.corridor.cautious.minor, line.corridor.usual.minor),
+      ];
+      expect(lines(), hasLength(3));
+      await tap(tester, find.text('Show all\u00A012'));
+      expect(lines(), [
+        for (final PayoutView(:freeBalance) in payouts)
+          (freeBalance.cautious.minor, freeBalance.usual.minor),
+      ]);
       // The first one is open.
       expect(find.text('2,400.00 to 2,800.00'), findsOneWidget);
       expect(find.text('Mandatory payments'), findsOneWidget);

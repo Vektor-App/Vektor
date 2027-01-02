@@ -11,6 +11,7 @@ import 'package:vektor_app/src/ui/screen_layout.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/columns.dart';
 import '../../support/broken_words.dart';
 import '../../support/fake_server.dart';
 import 'entry_support.dart';
@@ -280,6 +281,7 @@ void main() {
       find.text('Only its fact will change, the plan does not change.'),
       findsOneWidget,
     );
+    await expectTogether(tester, 'When', 'Period closed');
     final command = await save(app, label: 'Save to the closed period');
     expect(
       (command['payload']! as Map)['occurredAt'],

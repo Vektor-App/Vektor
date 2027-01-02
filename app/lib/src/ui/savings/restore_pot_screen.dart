@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../done_message.dart';
 import '../entry/entry_builder.dart';
@@ -12,7 +13,6 @@ import '../feed/feed_builder.dart';
 import '../plan/plan_item_name.dart';
 import '../plan/plan_note.dart';
 import '../screen_layout.dart';
-import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'savings_text.dart';
@@ -121,9 +121,7 @@ class _RestorePotScreenState extends State<RestorePotScreen> {
             onDone: () => closeWith(context, texts.potRestored),
             builder: (errorOf, _) => [
               AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpace.betweenCards,
+                child: CardFields(
                   children: [
                     Text(texts.potRestoreAccount),
                     AccountField(

@@ -9,6 +9,7 @@ import 'package:vektor_app/src/ui/history/history_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/columns.dart';
 import '../../support/broken_words.dart';
 import '../../support/fake_server.dart';
 import '../../support/forecast.dart';
@@ -71,6 +72,11 @@ void main() {
       expect(
         find.text('The balance 120.00 will no longer be counted'),
         findsOneWidget,
+      );
+      await expectTogether(
+        tester,
+        '120.00',
+        'The balance 120.00 will no longer be counted',
       );
       expect(
         find.text('“Can spend” and the forecast become lower by 120.00.'),

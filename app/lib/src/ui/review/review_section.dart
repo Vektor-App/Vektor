@@ -16,6 +16,7 @@ import '../../local/time_zone.dart';
 import '../../local/transfer.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../app_scope.dart';
 import '../assign/assign_screen.dart';
 import '../assign/assign_steps.dart';
@@ -43,7 +44,6 @@ import '../section.dart';
 import '../seen_whole.dart';
 import '../single_action.dart';
 import '../templates/open_template.dart';
-import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'decided_card.dart';
@@ -458,7 +458,7 @@ class _ReviewSectionState extends State<ReviewSection> with SingleAction {
           header: BackHeader(title: title, subtitle: subtitle),
           children: [child],
         )
-      : Section(title: title, subtitle: subtitle, child: child);
+      : Section(title: title, subtitle: subtitle, children: [child]);
 
   List<Widget> _content(
     BuildContext context,
@@ -954,9 +954,5 @@ class _QueueState extends State<_Queue> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: AppSpace.betweenCards,
-    children: widget.children,
-  );
+  Widget build(BuildContext context) => CardColumns(children: widget.children);
 }

@@ -15,6 +15,7 @@ import '../assign/assign_screen.dart';
 import '../assign/assign_subject.dart';
 import '../accounts/restore_button.dart';
 import '../assign/taken_card.dart';
+import '../card_columns.dart';
 import '../day_text.dart';
 import '../debts/counterparty_screen.dart';
 import '../debts/debt_text.dart';
@@ -614,23 +615,26 @@ class TransactionScreen extends StatelessWidget {
                         if (archivedPerson case Counterparty(
                           :final id,
                           :final name,
-                        )) ...[
-                          WarningBlock(
-                            tone: Tone.info,
-                            title: texts.debtPersonInArchive(name),
+                        ))
+                          CardGroup(
+                            children: [
+                              WarningBlock(
+                                tone: Tone.info,
+                                title: texts.debtPersonInArchive(name),
+                              ),
+                              RestoreButton(
+                                data: data,
+                                kind: ArchivedKind.counterparty,
+                                id: id,
+                                name: name,
+                                label: texts.archiveRestore,
+                                done: texts.personRestored,
+                                isOffline: shown.offlineSince != null,
+                              ),
+                              if (shown.offlineSince != null)
+                                ButtonNote(texts.connectionNeeded),
+                            ],
                           ),
-                          RestoreButton(
-                            data: data,
-                            kind: ArchivedKind.counterparty,
-                            id: id,
-                            name: name,
-                            label: texts.archiveRestore,
-                            done: texts.personRestored,
-                            isOffline: shown.offlineSince != null,
-                          ),
-                          if (shown.offlineSince != null)
-                            ButtonNote(texts.connectionNeeded),
-                        ],
                         if (lock case (final title, final text)
                             when !isSideHidden)
                           WarningBlock(

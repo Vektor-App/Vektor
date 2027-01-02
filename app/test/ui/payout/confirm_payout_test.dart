@@ -4,10 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart' hide Split;
 import 'package:vektor_app/l10n/app_localizations.dart';
+import 'package:vektor_app/src/ui/empty_state.dart';
+import 'package:vektor_app/src/ui/payout/allocation_card.dart';
+import 'package:vektor_app/src/ui/step_bar.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
+import '../../support/columns.dart';
 import '../../support/forecast.dart';
 import '../../support/payout.dart';
 import '../../support/savings.dart';
@@ -180,10 +184,29 @@ void main() {
     await openDialog(app, inflow: 2500);
     await next(app, _close);
     expect(find.text('Everything is marked'), findsOneWidget);
+    // Nothing is above the cards, and no gap for it.
+    expect(
+      tester.getTopLeft(find.byType(EmptyState)).dy,
+      closeTo(tester.getBottomLeft(find.byType(StepBar)).dy + 8, 0.01),
+    );
     await next(app, _share);
 
     expect(find.text('Short by 42.50'), findsOneWidget);
+    // In two columns the list is not below.
+    expect(find.textContaining('elow'), findsNothing);
     expect(find.text('57.50'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.textContaining('Tap an amount')).dx,
+      closeTo(tester.getTopLeft(find.text('Short by 42.50')).dx, 0.01),
+    );
+    // The hint stays above its card in any window.
+    tester.view.physicalSize = const Size(1920, 1080);
+    await tester.pump();
+    final hint = tester.getRect(find.textContaining('Tap an amount'));
+    final card = tester.getRect(find.byType(AllocationCard));
+    expect(hint.left, closeTo(card.left + 12, 0.01));
+    expect(card.top, closeTo(hint.bottom + 8, 0.01));
+    expectButtonUnder(tester, find.byType(AllocationCard));
     await app.tap(find.text('Confirm without cuts'));
     await app.waitFor(find.text('The payout is confirmed'));
 

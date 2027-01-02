@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../chip_field.dart';
 import '../command_form.dart';
@@ -14,7 +15,6 @@ import '../leave_form_screen.dart';
 import '../money_text.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
-import '../theme.dart';
 
 class AccountFormScreen extends StatefulWidget {
   const AccountFormScreen({
@@ -125,9 +125,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
           ),
         ),
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+          child: CardFields(
             children: [
               LabeledField(
                 label: texts.accountName,

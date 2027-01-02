@@ -4,8 +4,8 @@ import 'package:vektor_core/vektor_core.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
-import '../theme.dart';
 
 /// Offers to read the notifications of banks, as the last step of the setup on
 /// Android (UC-2).
@@ -40,9 +40,7 @@ class NotificationsStep extends StatelessWidget {
       ),
       builder: (_, _) => [
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.inline,
+          child: CardGroup(
             children: [
               Text(texts.setupNotificationsText, style: textTheme.bodyLarge),
 

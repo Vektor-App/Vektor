@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/src/local/auth.dart';
 import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/more/sign_out_screen.dart';
+import 'package:vektor_app/src/ui/warning_block.dart';
 
 import '../support/app_harness.dart';
 
@@ -43,6 +45,19 @@ void main() {
     });
 
     await app.waitFor(find.byType(MainScreen));
+  });
+
+  testApp('on a wide window it is one block in the centre, 480 wide', (
+    tester,
+    app,
+  ) async {
+    await showBroken(tester, app);
+    tester.view.physicalSize = const Size(1920, 1080);
+    await tester.pump();
+
+    final block = tester.getRect(find.byType(WarningBlock));
+    expect(block.width, closeTo(480, 0.01));
+    expect(block.center.dx, closeTo(960, 0.01));
   });
 
   testApp('the data is deleted only after the warning', (tester, app) async {

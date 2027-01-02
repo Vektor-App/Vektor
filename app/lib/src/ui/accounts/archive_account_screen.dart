@@ -7,6 +7,7 @@ import '../../local/time_zone.dart';
 import '../../local/transfer_rule.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../day_text.dart';
 import '../done_message.dart';
@@ -437,26 +438,30 @@ class _ArchiveAccountScreenState extends State<ArchiveAccountScreen> {
         child: Text(texts.endDeviceKeep),
       ),
       builder: (_, _) => [
-        if (balance != null) _Balance(balance: balance),
-        if (isNotZero || effect != null)
-          Semantics(
-            liveRegion: true,
-            child: WarningBlock(
-              tone: Tone.warn,
-              title: isNotZero
-                  ? texts.accountArchiveBalance(moneyText(context, balance))
-                  : texts.accountArchiveHolds,
-              text: isNotZero && view?.besides != null
-                  ? texts.accountArchiveWithHolds(effect ?? texts.canSpendSame)
-                  : effect ?? texts.canSpendSame,
-            ),
-          ),
+        CardGroup(
+          children: [
+            if (balance != null) _Balance(balance: balance),
+            if (isNotZero || effect != null)
+              Semantics(
+                liveRegion: true,
+                child: WarningBlock(
+                  tone: Tone.warn,
+                  title: isNotZero
+                      ? texts.accountArchiveBalance(moneyText(context, balance))
+                      : texts.accountArchiveHolds,
+                  text: isNotZero && view?.besides != null
+                      ? texts.accountArchiveWithHolds(
+                          effect ?? texts.canSpendSame,
+                        )
+                      : effect ?? texts.canSpendSame,
+                ),
+              ),
+          ],
+        ),
         if (isLast)
           WarningBlock(tone: Tone.warn, title: texts.accountArchiveLast),
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+          child: CardGroup(
             children: [
               Text(texts.accountArchiveHistory),
               if (apps.isNotEmpty)

@@ -6,6 +6,7 @@ import '../../import/pdf_reader.dart';
 import '../../parse/statement_parser.dart';
 import '../../parse/statement_trial.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../control.dart';
 import '../day_text.dart';
 import '../import/statement_text.dart';
@@ -78,9 +79,7 @@ class _StatementTrialCardState extends State<StatementTrialCard> {
       spacing: AppSpace.betweenCards,
       children: [
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+          child: CardGroup(
             children: [
               Semantics(
                 header: true,

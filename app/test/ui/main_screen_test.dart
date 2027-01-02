@@ -194,7 +194,7 @@ void main() {
       );
       final text = tester.getRect(find.text(title));
       expect(text.left - line.left, 12, reason: title);
-      expect(text.left - card.left, 20, reason: title);
+      expect(text.left - card.left, 16, reason: title);
     }
   });
 

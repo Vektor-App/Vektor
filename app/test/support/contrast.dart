@@ -78,9 +78,14 @@ Future<void> expectTextsReadable(WidgetTester tester, {String? reason}) async {
 
     if (_isDisabled(render)) continue;
 
-    final box = (render.localToGlobal(Offset.zero) & render.size).intersect(
+    var box = (render.localToGlobal(Offset.zero) & render.size).intersect(
       Offset.zero & view.size,
     );
+    // Where it is cut there is another background.
+    if (Scrollable.maybeOf(element)?.context.findRenderObject()
+        case final RenderBox scrolled) {
+      box = box.intersect(scrolled.localToGlobal(Offset.zero) & scrolled.size);
+    }
     final counts = <int, int>{};
 
     for (var y = box.top.ceil(); y < box.bottom.floor(); y++) {

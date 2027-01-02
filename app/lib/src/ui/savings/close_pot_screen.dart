@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../chip_field.dart';
 import '../command_form.dart';
@@ -219,9 +220,7 @@ class _ClosePotScreenState extends State<ClosePotScreen> {
             ),
           ),
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+          child: CardGroup(
             children: [
               Text(texts.potCloseText),
               if (hasRule)
@@ -269,7 +268,7 @@ class _ClosePotScreenState extends State<ClosePotScreen> {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.betweenCards,
+      spacing: AppSpace.betweenFields,
       children: [
         if (amount != null && amount.minor > 0)
           Text(

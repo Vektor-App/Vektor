@@ -109,6 +109,8 @@ void main() {
     await typeIn(app, texts.templateApp, 'bank');
     await check('wrong app');
     await typeIn(app, texts.templateApp, 'com.example.bank');
+    // While the screen scrolls to the field, the button takes no touch.
+    await app.tester.pumpAndSettle();
     await open(find.text(texts.templateSave));
     await app.waitFor(find.text(texts.templateUnread(1)));
     await check('question');

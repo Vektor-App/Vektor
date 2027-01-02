@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_card.dart';
+import 'card_columns.dart';
 import 'theme.dart';
 import 'tone.dart';
 import 'whole_words.dart';
@@ -60,9 +61,15 @@ class WarningBlock extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      WholeWords(title, style: bold),
+                      AtMost(
+                        width: AtMost.line,
+                        child: WholeWords(title, style: bold),
+                      ),
                       if (text case final text?)
-                        WholeWords(text, style: bodySmall!),
+                        AtMost(
+                          width: AtMost.line,
+                          child: WholeWords(text, style: bodySmall!),
+                        ),
                     ],
                   ),
                 ),

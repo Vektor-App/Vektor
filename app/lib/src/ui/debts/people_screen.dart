@@ -8,6 +8,7 @@ import '../../local/user_data.dart';
 import '../accounts/archive_text.dart';
 import '../accounts/restore_button.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../day_text.dart';
 import '../entry.dart';
 import '../feed/feed_notes.dart';
@@ -68,18 +69,22 @@ class PeopleScreen extends StatelessWidget {
             person,
       ];
 
+      final notice = [
+        if (isOffline) ...[
+          OfflineMark(shown: shown),
+          if (isArchive)
+            WarningBlock(tone: Tone.warn, title: texts.connectionNeeded),
+        ],
+        if (!isArchive || people.isNotEmpty)
+          Text(isArchive ? texts.peopleArchivedText : texts.debtsClosedText),
+      ];
+
       return ScreenLayout(
         header: header,
+        notice: notice.isEmpty ? null : CardGroup(children: notice),
         children: [
-          if (isOffline) ...[
-            OfflineMark(shown: shown),
-            if (isArchive)
-              WarningBlock(tone: Tone.warn, title: texts.connectionNeeded),
-          ],
           if (isArchive && people.isEmpty)
-            AppCard(child: Text(texts.archiveEmpty))
-          else
-            Text(isArchive ? texts.peopleArchivedText : texts.debtsClosedText),
+            AppCard(child: Text(texts.archiveEmpty)),
           for (final person in people)
             AppCard(
               key: ValueKey(person.id),

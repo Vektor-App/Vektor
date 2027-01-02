@@ -283,6 +283,69 @@ void main() {
     });
   });
 
+  group('UC-25: another day of an expense for people', () {
+    const people = '00000000-0000-4000-b000-000000000000';
+
+    for (final (name, from, to, left) in [
+      ('to the open period from the initial one', 10, 20, ('180.00', '150.00')),
+      ('from the open period to the initial one', 20, 10, ('150.00', '180.00')),
+    ]) {
+      testApp('$name changes the line, not the reserve', (tester, app) async {
+        final isOpen = from == 20;
+        final ids = await openPlan(
+          app,
+          reserve: ReserveView(
+            accountId: '00000000-0000-4000-b000-000000000009',
+            amount: euros(120),
+            line: euros(180),
+            lineLeft: euros(isOpen ? 150 : 180),
+            expenses: [
+              if (isOpen)
+                CoveredExpense(
+                  transactionId: people,
+                  byLine: euros(30),
+                  byReserve: euros(0),
+                ),
+            ],
+          ),
+        );
+        final server = app.server;
+        server
+          ..addClosedPeriod('2026-11-15', '2026-12-15', kind: 'initial')
+          ..addOpenPeriod(
+            '2026-12-15',
+            payoutId: server.addPayout('2026-12-15', 240000),
+          );
+        final id = server.addTransaction(
+          ids.card,
+          -3000,
+          at: '2026-12-${from}T10:00:00.000Z',
+          on: '2026-12-$from',
+          columns: {'assignment': const PeopleUnexpected().toJson()},
+        );
+        expect(id, people);
+        await openEdit(app, '-30.00');
+        await app.tap(find.textContaining('Dec $from, '));
+        await app.waitFor(find.byType(CalendarDatePicker));
+        await tester.pumpAndSettle();
+        await app.tap(find.text('$to').hitTestable());
+        await app.tap(find.text('OK'));
+        await app.waitFor(find.byType(TimePickerDialog));
+        await tester.pumpAndSettle();
+        await app.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('People, unexpected: left'), findsOneWidget);
+        expect(became(left.$1, left.$2), findsOneWidget);
+        expect(find.text('Contingency reserve'), findsNothing);
+        expect(
+          find.text('Only its fact will change, the plan does not change.'),
+          findsOneWidget,
+        );
+      });
+    }
+  });
+
   group('UC-25: the inflow of a payout', () {
     Future<String> openPayout(AppHarness app) async {
       final plan = addPayoutPlan(app.server);
@@ -565,13 +628,19 @@ void main() {
     testApp('of one for people of a closed period says that only the reserve '
         'changes', (tester, app) async {
       final (:card, cash: _, savings: _) = await openFeed(app);
-      app.server.addTransaction(
-        card,
-        -24000,
-        at: '2026-12-10T10:00:00.000Z',
-        on: '2026-12-10',
-        columns: {'assignment': const PeopleUnexpected().toJson()},
-      );
+      app.server
+        ..addClosedPeriod(
+          '2026-11-15',
+          '2026-12-15',
+          payoutId: app.server.addPayout('2026-11-15', 240000),
+        )
+        ..addTransaction(
+          card,
+          -24000,
+          at: '2026-12-10T10:00:00.000Z',
+          on: '2026-12-10',
+          columns: {'assignment': const PeopleUnexpected().toJson()},
+        );
       await openDelete(app, '-240.00');
 
       expect(
@@ -582,6 +651,26 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('count as everyday'), findsNothing);
+    });
+
+    testApp('of one for people of the initial period does not change the '
+        'reserve', (tester, app) async {
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      app.server
+        ..addClosedPeriod('2026-11-15', '2026-12-15', kind: 'initial')
+        ..addTransaction(
+          card,
+          -24000,
+          at: '2026-12-10T10:00:00.000Z',
+          on: '2026-12-10',
+          columns: {'assignment': const PeopleUnexpected().toJson()},
+        );
+      await openDelete(app, '-240.00');
+
+      expect(
+        find.text('Only its fact will change, the plan does not change.'),
+        findsOneWidget,
+      );
     });
 
     testApp('of a hold is a cancellation by the bank', (tester, app) async {

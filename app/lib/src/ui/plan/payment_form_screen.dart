@@ -6,6 +6,7 @@ import '../../local/account.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../control.dart';
 import '../day_text.dart';
@@ -15,7 +16,6 @@ import '../labeled_field.dart';
 import '../money_text.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
-import '../theme.dart';
 import 'change_scope.dart';
 import 'date_field.dart';
 import 'delete_item_screen.dart';
@@ -248,9 +248,7 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
               today: today,
             ),
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+          child: CardFields(
             children: [
               LabeledField(
                 label: texts.accountName,

@@ -13,7 +13,6 @@ import '../feed/feed_builder.dart';
 import '../money_text.dart';
 import '../payment/payment_screen.dart';
 import '../payment/period_payments.dart';
-import '../read_whole.dart';
 import '../savings/priorities_screen.dart';
 import '../section.dart';
 import '../theme.dart';
@@ -26,12 +25,7 @@ import 'payments_card.dart';
 import 'payout_setup_screen.dart';
 import 'plan_history_screen.dart';
 import 'plan_item_name.dart';
-import 'plan_total.dart';
 import 'schedule_screen.dart';
-
-/// Two columns: each is at least as wide as a phone.
-const _twoColumnsFrom =
-    2 * Section.width + AppSpace.cardPadding + 2 * AppSpace.screenEdge;
 
 /// The payouts, the payments, the everyday spending, the "people and the
 /// unexpected" line and the events. The order of priorities comes with its
@@ -75,13 +69,6 @@ class PlanSection extends StatelessWidget {
             final today = dayOf(shown.now);
             final schedule = planItemOf<IncomeSchedule>(items, today);
             final income = planItemOf<ExpectedIncome>(items, today);
-
-            // The next payout is the first one that a change can still reach.
-            final next = feed?.canSpend.nextExpectedPayout;
-            final total = PlanTotal.of(
-              items,
-              next == null || next.compareTo(today) < 0 ? today : next,
-            );
             final start = schedule == null || income == null
                 ? EmptyState(
                     title: texts.planStart,
@@ -171,51 +158,17 @@ class PlanSection extends StatelessWidget {
               today: today,
             );
 
-            return LayoutBuilder(
-              builder: (context, constraints) =>
-                  constraints.maxWidth < _twoColumnsFrom
-                  ? Section(
-                      title: texts.plan,
-                      child: _Blocks([
-                        const _Note(),
-                        ?start,
-                        ?total,
-                        ?payouts,
-                        ...payments,
-                        ...amounts,
-                        events,
-                        history,
-                      ]),
-                    )
-                  : Section(
-                      title: texts.plan,
-                      maxWidth: _twoColumnsFrom,
-                      child: _Blocks([
-                        const _Note(),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: AppSpace.cardPadding,
-                          children: [
-                            Expanded(
-                              child: ReadWhole(
-                                child: _Blocks([
-                                  ?start,
-                                  ?total,
-                                  ?payouts,
-                                  ...amounts,
-                                  history,
-                                ]),
-                              ),
-                            ),
-                            Expanded(
-                              child: ReadWhole(
-                                child: _Blocks([...payments, events]),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ]),
-                    ),
+            return Section(
+              title: texts.plan,
+              subtitle: texts.planNote,
+              children: [
+                ?start,
+                ?payouts,
+                ...payments,
+                ...amounts,
+                events,
+                history,
+              ],
             );
           },
         ),
@@ -303,39 +256,6 @@ String? _nameOf(List<Account> accounts, String id) =>
 
 void _open(BuildContext context, Widget screen) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
-
-class _Blocks extends StatelessWidget {
-  const _Blocks(this.children);
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: AppSpace.betweenCards,
-    children: children,
-  );
-}
-
-/// In line with the title.
-class _Note extends StatelessWidget {
-  const _Note();
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.only(left: 10),
-      child: Text(
-        AppLocalizations.of(context).planNote,
-        style: textTheme.bodySmall?.copyWith(
-          color: colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
-}
 
 /// Opens the order of priorities and the history of the plan. Nothing before the
 /// first change.

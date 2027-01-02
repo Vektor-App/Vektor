@@ -400,13 +400,41 @@ class AppLocalizationsRu extends AppLocalizations {
   String get themeNote => 'только на этом устройстве';
 
   @override
+  String get themeMode => 'Режим';
+
+  @override
   String get themeSystem => 'Как в системе';
 
   @override
-  String get themeLight => 'Светлая';
+  String get themeLight => 'Светлый';
 
   @override
-  String get themeDark => 'Тёмная';
+  String get themeDark => 'Тёмный';
+
+  @override
+  String get palette => 'Палитра';
+
+  @override
+  String get paletteWarmRoad => 'Тёплая дорога';
+
+  @override
+  String get paletteSea => 'Море';
+
+  @override
+  String get paletteForest => 'Лес';
+
+  @override
+  String get paletteGraphite => 'Графит';
+
+  @override
+  String get iconFollowsTheme => 'Иконка в цветах темы';
+
+  @override
+  String get iconFollowsThemeAndroid =>
+      'Иконка меняется, когда вы выходите из приложения или блокируете экран. Приложение при этом закрывается: всё, что вы не сохранили, пропадёт. Ярлык на главном экране может исчезнуть или сдвинуться.';
+
+  @override
+  String get iconFollowsThemeWeb => 'Меняется иконка вкладки.';
 
   @override
   String get mainCurrency => 'Основная валюта';
@@ -1247,7 +1275,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get duplicateKeptWaits =>
-      'Учтены обе. Скажите ниже, что это была за вторая операция.';
+      'Учтены обе. Скажите, что это была за вторая операция.';
 
   @override
   String duplicateMoved(String amount) {
@@ -1986,6 +2014,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get payoutsFree => 'Свободно после выплаты';
 
   @override
+  String payoutsShowAll(int count) {
+    return 'Показать все $count';
+  }
+
+  @override
+  String get payoutsShowFewer => 'Показать меньше';
+
+  @override
   String payoutFreeOf(String day) {
     return '$day, свободно после выплаты';
   }
@@ -2019,7 +2055,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get payoutLine => 'Для людей и на непредвиденное';
 
   @override
-  String get payoutContributions => 'Взносы в копилки';
+  String get payoutContributions => 'Взносы в копилки и подушку';
 
   @override
   String payoutOn(String date) {
@@ -2546,21 +2582,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get planUnconfirmed =>
       'Возможно, уже добавлено. Повторите, чтобы узнать: второй раз не добавится.';
-
-  @override
-  String get planCover => 'Каждая выплата должна покрыть';
-
-  @override
-  String get planCoverNoEvents => 'Без событий года.';
-
-  @override
-  String get planCoverNoPayments =>
-      'Без платежей, которые бывают не каждый период.';
-
-  @override
-  String planCoverIncome(String cautious, String usual) {
-    return 'Ожидается от $cautious до $usual.';
-  }
 
   @override
   String get planGone => 'Этого больше нет в плане';
@@ -3831,7 +3852,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get payoutCutText =>
-      'Ниже показано, что можно уменьшить на этот раз, с конца ваших приоритетов. Сам план не изменится.';
+      'Часть сумм можно уменьшить на этот раз, с конца ваших приоритетов. Сам план не изменится.';
 
   @override
   String get payoutNoCutText =>

@@ -8,6 +8,7 @@ import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../chip_field.dart';
 import '../command_form.dart';
@@ -22,7 +23,6 @@ import '../plan/plan_note.dart';
 import '../plan/reason_field.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
-import '../theme.dart';
 import '../plan/change_scope.dart';
 import 'savings_effect.dart';
 import 'savings_form.dart';
@@ -230,9 +230,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
               ),
             ),
             AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.betweenCards,
+              child: CardFields(
                 children: [
                   LabeledField(
                     label: texts.accountName,

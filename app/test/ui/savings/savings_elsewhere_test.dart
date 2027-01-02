@@ -110,7 +110,10 @@ void main() {
     await app.tap(find.text('What it is made of').last);
     await app.waitFor(find.text('Free after'));
 
-    expect(find.text('Contributions to savings'), findsOneWidget);
+    expect(
+      find.text('Contributions to savings pots and the cushion'),
+      findsOneWidget,
+    );
     expect(find.text('Emergency cushion'), findsOneWidget);
     expect(find.text('Summer trip'), findsOneWidget);
     expect(find.text('75.00'), findsOneWidget);

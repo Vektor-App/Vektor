@@ -119,7 +119,7 @@ class FrequencyFields extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.betweenCards,
+      spacing: AppSpace.betweenFields,
       children: [
         ChipField(
           label: texts.paymentHowOften,

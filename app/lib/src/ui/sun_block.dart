@@ -13,7 +13,7 @@ class SunBlock extends StatelessWidget {
   });
 
   /// As in an `AppCard`.
-  static const rowPadding = 12.0;
+  static const rowPadding = AppSpace.rowPadding;
 
   final Widget child;
   final bool isNegative;
@@ -23,13 +23,16 @@ class SunBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppColors(:sun, :onSun) = AppColors.of(context);
+    final AppColors(:sun, :onSun, :light) = AppColors.of(context);
+    final lightTheme = light();
     final textTheme = lightTheme.textTheme;
     final content = Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(
-        horizontal: hasRows ? 22 - rowPadding : 22,
-        vertical: 20,
+        horizontal: hasRows
+            ? AppSpace.cardPadding - rowPadding
+            : AppSpace.cardPadding,
+        vertical: AppSpace.cardPadding,
       ),
       child: child,
     );
@@ -44,7 +47,7 @@ class SunBlock extends StatelessWidget {
     }
 
     return Theme(
-      // The block is yellow in both themes, so everything on it is as in the
+      // The block is bright in both themes, so everything on it is as in the
       // light one. Its accent, grey and red are too pale here.
       data: lightTheme.copyWith(
         colorScheme: lightTheme.colorScheme.copyWith(

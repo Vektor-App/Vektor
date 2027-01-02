@@ -9,6 +9,7 @@ import '../../local/reserve_entry.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../day_text.dart';
 import '../exchange/exchange_builder.dart';
 import '../exchange/exchange_text.dart';
@@ -127,58 +128,67 @@ class ClosedPeriodScreen extends StatelessWidget {
             child: _Items(shown: shown, period: period, fact: fact),
           ),
         ],
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
-            children: [
-              for (final (kind, label, spent) in [
-                (
-                  PayoutDeductionKind.everyday,
-                  texts.payoutEveryday,
-                  fact.everyday,
-                ),
-                (PayoutDeductionKind.line, texts.payoutLine, fact.people),
-              ])
-                _Row(
-                  label: label,
-                  value: switch (fact.planned(kind)) {
-                    null => moneyText(context, spent),
-                    final planned => texts.closedOf(
-                      moneyText(context, spent),
-                      moneyText(context, planned),
+        CardGroup(
+          children: [
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpace.betweenCards,
+                children: [
+                  for (final (kind, label, spent) in [
+                    (
+                      PayoutDeductionKind.everyday,
+                      texts.payoutEveryday,
+                      fact.everyday,
                     ),
-                  },
-                ),
-              for (final ReserveEntry(:kind, :amount) in reserve)
-                if (kind != ReserveEntryKind.correction)
-                  _Row(
-                    label: kind == ReserveEntryKind.replenish
-                        ? texts.closedToReserve
-                        : texts.closedFromReserve,
-                    value: signedText(context, Money(amount, currency)),
+                    (PayoutDeductionKind.line, texts.payoutLine, fact.people),
+                  ])
+                    _Row(
+                      label: label,
+                      value: switch (fact.planned(kind)) {
+                        null => moneyText(context, spent),
+                        final planned => texts.closedOf(
+                          moneyText(context, spent),
+                          moneyText(context, planned),
+                        ),
+                      },
+                    ),
+                  for (final ReserveEntry(:kind, :amount) in reserve)
+                    if (kind != ReserveEntryKind.correction)
+                      _Row(
+                        label: kind == ReserveEntryKind.replenish
+                            ? texts.closedToReserve
+                            : texts.closedFromReserve,
+                        value: signedText(context, Money(amount, currency)),
+                      ),
+                  Text(
+                    texts.closedSpentNote,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
-              Text(
-                texts.closedSpentNote,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+                ],
               ),
-            ],
-          ),
-        ),
-        ExchangesDataBuilder(
-          data: data,
-          timeZone: timeZone,
-          builder: (_, exchanges) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
-            children: [
-              if (exchanges != null && exchanges.hasAny(fact.isIn))
-                ExchangesCard(exchanges: exchanges, isIn: fact.isIn),
-              ButtonNote('${texts.closedFinal} ${texts.closedNote}'),
-            ],
-          ),
+            ),
+            ExchangesDataBuilder(
+              data: data,
+              timeZone: timeZone,
+              builder: (_, exchanges) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpace.betweenCards,
+                children: [
+                  if (exchanges != null && exchanges.hasAny(fact.isIn))
+                    ExchangesCard(exchanges: exchanges, isIn: fact.isIn),
+                  AtMost(
+                    width: AtMost.line,
+                    child: ButtonNote(
+                      '${texts.closedFinal} ${texts.closedNote}',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ],
     );

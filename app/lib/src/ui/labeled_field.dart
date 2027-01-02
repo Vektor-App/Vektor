@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'card_columns.dart';
 import 'control.dart';
 import 'seen_whole.dart';
 import 'theme.dart';
@@ -77,7 +78,10 @@ class LabeledField extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      AtMost(width: AtMost.field, child: _build(context));
+
+  Widget _build(BuildContext context) {
     final ThemeData(:colorScheme, :textTheme) = Theme.of(context);
     final muted = textTheme.bodySmall?.copyWith(
       color: colorScheme.onSurfaceVariant,

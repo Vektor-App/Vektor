@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../parse/template_preview.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../screen_layout.dart';
-import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 
@@ -33,9 +33,7 @@ class ShopMarkScreen extends StatelessWidget {
       ],
       children: [
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
+          child: CardGroup(
             children: [
               Text(mark.name, style: Theme.of(context).textTheme.titleMedium),
               Text(texts.shopMarkText),

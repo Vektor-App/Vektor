@@ -10,6 +10,7 @@ import '../../local/user_data.dart';
 import '../accounts/account_form_screen.dart';
 import '../accounts/account_list.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../control.dart';
 import '../empty_state.dart';
 import '../entry/balance_screen.dart';
@@ -28,7 +29,6 @@ import '../payout/payout_screen.dart';
 import '../plan/line_card.dart';
 import '../plan/payout_setup_screen.dart';
 import '../plan/plan_item_name.dart';
-import '../read_whole.dart';
 import '../screen_layout.dart';
 import '../history/transaction_screen.dart';
 import '../savings/by_rule.dart';
@@ -50,10 +50,6 @@ import 'forecast_chart.dart';
 import 'payout_road.dart';
 import 'refused_record.dart';
 import 'refused_records.dart';
-
-/// Two columns: the second one is at least as wide as a phone.
-const _twoColumnsFrom =
-    2 * Section.width + AppSpace.cardPadding + 2 * AppSpace.screenEdge;
 
 /// The current period: "can spend", the balances and what waits for the user,
 /// and the payouts ahead.
@@ -138,7 +134,7 @@ class FeedSection extends StatelessWidget {
       data: data,
       timeZone: timeZone,
       builder: (context, shown) {
-        if (shown == null) return const Section(child: _Loading());
+        if (shown == null) return const Section(children: [_Loading()]);
 
         final FeedData(
           :accounts,
@@ -203,14 +199,14 @@ class FeedSection extends StatelessWidget {
         if (accounts.isEmpty) {
           return Section(
             title: texts.feedEmpty,
-            child: _Blocks([?offline, ?refused, ?sent, ...reviewed, addFirst]),
+            children: [?offline, ?refused, ?sent, ...reviewed, addFirst],
           );
         }
 
         if (feed == null) {
           return Section(
             title: texts.feed,
-            child: _Blocks([
+            children: [
               ?offline,
               ?refused,
               ?sent,
@@ -229,7 +225,7 @@ class FeedSection extends StatelessWidget {
                 currency: currency,
                 timeZone: timeZone,
               ),
-            ]),
+            ],
           );
         }
 
@@ -460,11 +456,13 @@ class FeedSection extends StatelessWidget {
             : ExchangesDataBuilder(
                 data: data,
                 timeZone: timeZone,
-                builder: (_, exchanges) => _Blocks([
-                  planBalances,
-                  if (exchanges != null && exchanges.hasAny(isInPeriod))
-                    ExchangesCard(exchanges: exchanges, isIn: isInPeriod),
-                ]),
+                builder: (_, exchanges) => CardGroup(
+                  children: [
+                    planBalances,
+                    if (exchanges != null && exchanges.hasAny(isInPeriod))
+                      ExchangesCard(exchanges: exchanges, isIn: isInPeriod),
+                  ],
+                ),
               );
         final secondBalances = second.isEmpty
             ? null
@@ -528,39 +526,8 @@ class FeedSection extends StatelessWidget {
           allocation: current.allocation,
         );
 
-        return LayoutBuilder(
-          builder: (context, constraints) =>
-              constraints.maxWidth < _twoColumnsFrom
-              ? Section(
-                  child: _Blocks([
-                    ...top,
-                    forecast,
-                    balances,
-                    ?secondBalances,
-                    ?road,
-                    links,
-                  ]),
-                )
-              : Section(
-                  maxWidth: 3 * Section.width,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: AppSpace.cardPadding,
-                    children: [
-                      SizedBox(
-                        width: Section.width,
-                        child: ReadWhole(
-                          child: _Blocks([...top, balances, ?secondBalances]),
-                        ),
-                      ),
-                      Expanded(
-                        child: ReadWhole(
-                          child: _Blocks([forecast, ?road, links]),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+        return Section(
+          children: [...top, forecast, balances, ?secondBalances, ?road, links],
         );
       },
     );
@@ -716,19 +683,6 @@ class FeedSection extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Blocks extends StatelessWidget {
-  const _Blocks(this.children);
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: AppSpace.betweenCards,
-    children: children,
-  );
 }
 
 class _Loading extends StatelessWidget {

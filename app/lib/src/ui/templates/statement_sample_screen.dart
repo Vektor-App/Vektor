@@ -14,11 +14,11 @@ import '../../local/user_data.dart';
 import '../../parse/parse_runner.dart';
 import '../../parse/statement_text.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../app_scope.dart';
 import '../import/statement_text.dart';
 import '../labeled_field.dart';
 import '../screen_layout.dart';
-import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 
@@ -164,6 +164,7 @@ class _StatementSampleScreenState extends State<StatementSampleScreen> {
     };
 
     return ScreenLayout(
+      isForm: true,
       header: BackHeader(
         title: texts.statementSampleTitle,
         subtitle: _fileName.isEmpty ? null : _fileName,
@@ -216,9 +217,7 @@ class _StatementSampleScreenState extends State<StatementSampleScreen> {
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _handlePassword(),
                 )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpace.betweenCards,
+              : CardGroup(
                   children: [
                     Text(texts.statementSampleText),
                     Text(

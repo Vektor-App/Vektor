@@ -114,6 +114,31 @@ void main() {
     expect((await server.sync(token)).json, isNot(contains('feed')));
   });
 
+  test('#129 a replica that is up to date gets an earlier first balance when '
+      'it is entered later', () async {
+    final account = await setUpUser();
+    final before = await sync();
+    final first = before.feed!.current.balances.single;
+    expect(first.firstAt, server.clock.now());
+
+    final earlier = server.clock.now().subtract(const Duration(days: 2));
+    final reply = await server.command(token, 'recordBalance', {
+      'accountId': account,
+      'amount': _eur(90000),
+      'kind': 'available',
+      'at': earlier.toIso8601String(),
+    });
+    expect(reply.status, 200);
+
+    final after = await sync(since: before.rev);
+    expect(
+      [for (final change in after.changes) change.entity],
+      ['balance_snapshots'],
+    );
+    final balance = after.feed!.current.balances.single;
+    expect((balance.firstAt, balance.asOf), (earlier, first.asOf));
+  });
+
   test('a page that is not the last has no feed', () async {
     await setUpUser();
     await server.rows('''

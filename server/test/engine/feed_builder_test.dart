@@ -240,6 +240,50 @@ void main() {
     expect(feed.canSpend.perDay(day('12-03')), isNull);
   });
 
+  group('#129 an expense counts as spent when it is after firstAt:', () {
+    final entered = balance(1000, '12-10 10:00', recorded: '12-21 10:00');
+    final ofStatement = statement(1000, end: '12-11');
+
+    for (final (first, moment, isCounted) in [
+      (entered, '12-10 09:59', false),
+      (entered, '12-10 10:00', false),
+      (entered, '12-10 10:01', true),
+      // With only a date it is of the whole day.
+      (entered, '12-09', false),
+      (entered, '12-10', false),
+      (entered, '12-11', true),
+      (ofStatement, '12-10 23:59', false),
+      (ofStatement, '12-11 00:00', true),
+      (ofStatement, '12-10', false),
+      (ofStatement, '12-11', true),
+    ]) {
+      test('$moment, the first balance is ${first.id}: $isCounted', () {
+        FeedView feedWith(List<Transaction> transactions) => FeedBuilder.build(
+          state(
+            snapshots: [
+              balance(800, '12-20 10:00', id: 'last'),
+              first,
+            ],
+            periods: [initialPeriod('12-03')],
+            transactions: transactions,
+          ),
+          at('12-22 12:00'),
+        );
+        int spent(FeedView feed) => feed.current.everydaySpent!.minor;
+
+        final feed = feedWith([
+          tx(-50, moment, assignment: const LargeOther()),
+        ]);
+        final firstAt = feed.current.balances.single.firstAt!;
+        final start = at(moment.contains(' ') ? moment : '$moment 00:00');
+
+        // What its deletion adds: the last balance has it already.
+        expect(spent(feedWith([])) - spent(feed), isCounted ? 5000 : 0);
+        expect(start.isAfter(firstAt), isCounted);
+      });
+    }
+  });
+
   test('without accounts, periods and a plan everything is empty', () {
     final feed = FeedBuilder.build(state(accounts: []), at('12-03 12:00'));
 

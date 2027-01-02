@@ -11,6 +11,7 @@ class AccountBalance {
     required this.source,
     required this.asOf,
     required this.holds,
+    required this.firstAt,
   });
 
   final Money available;
@@ -25,6 +26,9 @@ class AccountBalance {
 
   /// The sum of the open holds with its sign.
   final Money holds;
+
+  /// The moment of the first snapshot, as [asOf].
+  final DateTime firstAt;
 }
 
 /// Spec "Account balance", items 1–6.
@@ -50,14 +54,18 @@ abstract final class BalanceCalculator {
                 .fold<Money>(snapshot.amount, (sum, t) => sum + t.amount)
           : null,
       source: snapshot.source,
-      asOf: snapshot.moment.rank == 0
-          ? state.timeZone
-                .startOf(dayAfter(_dayOf(state, snapshot.moment)))
-                .subtract(const Duration(seconds: 1))
-          : snapshot.moment.at,
+      asOf: _shownAt(state, snapshot.moment),
       holds: holds.fold(zero, (sum, t) => sum + t.amount),
+      firstAt: _shownAt(state, state.snapshotsOf(accountId).first.moment),
     );
   }
+
+  static DateTime _shownAt(UserState state, SnapshotMoment moment) =>
+      moment.rank == 0
+      ? state.timeZone
+            .startOf(dayAfter(_dayOf(state, moment)))
+            .subtract(const Duration(seconds: 1))
+      : moment.at;
 
   /// The available balance at [moment], without what came later. Null before
   /// the first snapshot.

@@ -22,6 +22,7 @@ BalanceView _balance(
   int holds = 0,
   int? besides,
   DateTime? asOf,
+  DateTime? firstAt,
 }) => BalanceView(
   accountId: id,
   available: _eur(available),
@@ -30,6 +31,7 @@ BalanceView _balance(
   asOf: asOf ?? _at(9),
   holds: _eur(holds),
   besides: besides == null ? null : _eur(besides),
+  firstAt: firstAt,
 );
 
 /// 1,000 on the card, 200 in cash, 5,000 in the savings, 300 to pay: 900 until
@@ -232,6 +234,18 @@ void main() {
 
       expect(_on(shown).available, isNot(_eur(1000)));
       expect(_on(shown).besides, _eur(-40));
+    }
+  });
+
+  test('#129 the first balance stays the first one', () {
+    for (final record in [_spent(30, hour: 11), _entered(700)]) {
+      final shown = ProvisionalFeed.apply(
+        _feed(card: _balance(_card, 1000, firstAt: _at(7))),
+        [record],
+      );
+
+      expect(_on(shown).available, isNot(_eur(1000)));
+      expect(_on(shown).firstAt, _at(7));
     }
   });
 

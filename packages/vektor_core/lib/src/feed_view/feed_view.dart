@@ -214,6 +214,7 @@ class BalanceView {
     required this.asOf,
     required this.holds,
     this.besides,
+    this.firstAt,
   });
 
   factory BalanceView.fromJson(
@@ -230,6 +231,7 @@ class BalanceView {
       asOf: fields.required('asOf', readMoment),
       holds: fields.required('holds', readTotal),
       besides: fields.optional('besides', readTotal),
+      firstAt: fields.optional('firstAt', readMoment),
     ),
   );
 
@@ -254,6 +256,10 @@ class BalanceView {
   /// not, also from a server of an older version.
   final Money? besides;
 
+  /// Of the first balance of the account, as [asOf]: what is not after it is in
+  /// no everyday spending. Null from a server of an older version.
+  final DateTime? firstAt;
+
   Map<String, Object?> toJson() => {
     'accountId': accountId,
     'available': available.toJson(),
@@ -262,5 +268,6 @@ class BalanceView {
     'asOf': asOf.toIso8601String(),
     'holds': holds.toJson(),
     'besides': ?besides?.toJson(),
+    'firstAt': ?firstAt?.toIso8601String(),
   };
 }

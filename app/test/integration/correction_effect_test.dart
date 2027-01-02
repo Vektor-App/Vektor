@@ -448,8 +448,7 @@ void main() {
           transaction,
           ?otherSide,
         ].where((side) => side.accountId == card).firstOrNull;
-        // What was before the first balance of its account is in no spending,
-        // and the app does not know that balance (#129).
+        // What was before the first balance of its account is in no spending.
         final isCounted =
             onCard != null && onCard.occurredAt!.isAfter(phone.now);
         final isInBalance = was['Card'] == became['Card'];
@@ -491,16 +490,18 @@ void main() {
             );
             if (more != 0) checked.add('everyday, deleted');
 
-          case _ when isCounted || transaction.occurredOn.compareTo(start) < 0:
+          case _:
             expect(
               saidEveryday,
               more == 0 ? null : texts.effectEveryday(text(more)),
               reason: said,
             );
             if (more != 0) checked.add(everyday);
-
-          case _:
-            expect(more, 0, reason: 'everyday\n$said');
+            if (onCard != null &&
+                !isCounted &&
+                transaction.occurredOn.compareTo(start) >= 0) {
+              checked.add('everyday, before the first balance');
+            }
         }
 
         final unsaid = {
@@ -519,6 +520,65 @@ void main() {
     });
   }
 
+  testWidgets('#129 an earlier balance from another device makes an old '
+      'expense count', (tester) async {
+    final phone = await CaptureHarness.start();
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+    final data = phone.session.data;
+    final card = await phone.card;
+    Future<int> spent() async =>
+        (await data.feed.first).view!.current.everydaySpent!.minor;
+
+    await data.submit(
+      RecordTransaction(
+        data.newCommandId(),
+        accountId: card,
+        amount: Money(-3000, eur),
+        occurredAt: phone.now.subtract(const Duration(days: 1)),
+        intent: EntryIntent.review,
+        assignment: const LargeOther(),
+      ),
+    );
+    final transaction = (await data.transactions.first).single;
+    await tester.pumpWidget(
+      VektorApp(
+        locale: const Locale('en'),
+        themeMode: ThemeMode.light,
+        home: DeleteTransactionScreen(
+          data: data,
+          currency: eur,
+          timeZone: _timeZone,
+          transaction: transaction,
+        ),
+      ),
+    );
+
+    Future<void> waitFor(Finder finder) => until(() async {
+      await tester.pump(const Duration(milliseconds: 10));
+
+      return finder.evaluate().isNotEmpty;
+    });
+    await waitFor(find.text(texts.transactionEffect));
+    expect(find.textContaining(everyday), findsNothing);
+
+    await phone.other.command(
+      RecordBalance(
+        data.newCommandId(),
+        accountId: card,
+        amount: Money(110000, eur),
+        kind: BalanceKind.available,
+        at: phone.now.subtract(const Duration(days: 2)),
+      ),
+    );
+    await waitFor(find.textContaining(everyday));
+
+    final was = await spent();
+    await data.submit(
+      DeleteTransaction(data.newCommandId(), transactionId: transaction.id),
+    );
+    expect(await spent() - was, 3000);
+  });
+
   test('S-26f each of the numbers was compared, and a refusal', () {
     expect(checked, {
       'Card',
@@ -536,6 +596,7 @@ void main() {
       'everyday, edited false',
       'everyday, cancelled',
       'everyday, deleted',
+      'everyday, before the first balance',
     });
   });
 }

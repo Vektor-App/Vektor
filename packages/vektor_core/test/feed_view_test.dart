@@ -33,6 +33,11 @@ void main() {
     for (final (file, view, json) in [
       ('feed_view', 'FeedView', feed),
       ('feed_view', 'CurrentPeriodView', feed['current']! as Map),
+      (
+        'feed_view',
+        'BalanceView',
+        ((feed['current']! as Map)['balances'] as List).single as Map,
+      ),
       ('can_spend_view', 'CanSpendView', feed['canSpend']! as Map),
     ]) {
       final code = File('lib/src/feed_view/$file.dart').readAsStringSync();
@@ -43,6 +48,14 @@ void main() {
 
       expect(json.keys, unorderedEquals(names), reason: view);
     }
+  });
+
+  test('#129 a server of an older version does not send the first balance', () {
+    final json = fullFeed();
+    final balance = ((json['current']! as Map)['balances'] as List).single;
+    (balance as Map).remove('firstAt');
+
+    expect(FeedView.fromJson(json).current.balances.single.firstAt, isNull);
   });
 
   test('a list or a block that is missing is empty', () {

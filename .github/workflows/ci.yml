@@ -377,7 +377,7 @@ jobs:
       # Also creates local.properties, which Gradle needs.
       - name: Release APK
         working-directory: app
-        run: flutter build apk --release
+        run: flutter build apk --release --target-platform android-arm64
 
       - name: Merged release manifest
         run: tool/check_apk_manifest.sh

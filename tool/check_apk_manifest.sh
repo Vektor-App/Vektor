@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Checks the merged manifest of a release APK (T-I9, T-I10).
+# Checks the merged manifest of a release APK (T-I9, T-I10), its native libraries
+# and size (D-24) and, for a release tag, its version.
 # Example: tool/check_apk_manifest.sh [path to the APK]
 set -euo pipefail
 
@@ -7,11 +8,12 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 apk="${1:-$root/app/build/app/outputs/flutter-apk/app-release.apk}"
 manifest="$("${ANDROID_HOME:?is not set}/cmdline-tools/latest/bin/apkanalyzer" manifest print "$apk")"
 
-MANIFEST="$manifest" python3 -I - <<'PYTHON'
+MANIFEST="$manifest" APK="$apk" python3 -I - <<'PYTHON'
 import os
 import re
 import sys
 import xml.etree.ElementTree as ET
+import zipfile
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 COMPONENTS = {"activity", "activity-alias", "service", "receiver", "provider"}
@@ -49,6 +51,14 @@ EXPORTED = {
         "android.permission.DUMP",
 }
 TEST_CODE = re.compile(r"patrol|integration_test|androidx\.test|junit", re.I)
+LIBRARIES = {
+    f"lib/arm64-v8a/{name}.so"
+    for name in (
+        "libapp", "libflutter", "libpdfium", "libsqlite3", "libpdfrx_pdfium_gate",
+        "libdatastore_shared_counter",
+    )
+}
+MAX_SIZE = 40_000_000
 
 manifest = ET.fromstring(os.environ["MANIFEST"])
 application = manifest.find("application")
@@ -146,6 +156,29 @@ for name, enabled in ICONS.items():
         errors.append(
             f"activity-alias {name} must have one intent filter, MAIN and LAUNCHER"
         )
+
+apk = os.environ["APK"]
+with zipfile.ZipFile(apk) as archive:
+    libraries = {name for name in archive.namelist() if name.startswith("lib/")}
+for name in sorted(LIBRARIES - libraries):
+    errors.append(f"{name} is missing")
+for name in sorted(libraries - LIBRARIES):
+    errors.append(f"{name} is not allowed")
+
+size = os.path.getsize(apk)
+if size > MAX_SIZE:
+    errors.append(f"the APK has {size} bytes, more than {MAX_SIZE}")
+
+# The versionCode is that of tool/app_version.sh.
+tag = os.environ.get("GITHUB_REF_NAME", "")
+if tag.startswith("v"):
+    major, minor, patch = map(int, tag[1:].split("."))
+    for name, value in {
+        "versionName": tag[1:],
+        "versionCode": str(major * 1_000_000 + minor * 1000 + patch),
+    }.items():
+        if attribute(manifest, name) != value:
+            errors.append(f"android:{name} must be {value} for the tag {tag}")
 
 for error in errors:
     print(error, file=sys.stderr)

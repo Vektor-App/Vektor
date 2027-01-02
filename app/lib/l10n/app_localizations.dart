@@ -13817,6 +13817,48 @@ abstract class AppLocalizations {
   /// **'No balance changes, your everyday spending becomes larger by {amount}'**
   String ledgerNoAccountGotOf(String amount);
 
+  /// No description provided for @ledgerFromOtherAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'From an account in another currency'**
+  String get ledgerFromOtherAccount;
+
+  /// No description provided for @ledgerToOtherAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'To an account in another currency'**
+  String get ledgerToOtherAccount;
+
+  /// No description provided for @ledgerOtherNotLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Your everyday spending does not change: the money did not leave your accounts in {currency}. The balance of that account does not change either: record the payment there separately.'**
+  String ledgerOtherNotLeft(String currency);
+
+  /// No description provided for @ledgerOtherNotCome.
+  ///
+  /// In en, this message translates to:
+  /// **'Your everyday spending does not change: the money did not come to your accounts in {currency}. The balance of that account does not change either: record the money that came there separately.'**
+  String ledgerOtherNotCome(String currency);
+
+  /// No description provided for @ledgerOtherRecordPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'The balance of that account does not change: record the payment there separately.'**
+  String get ledgerOtherRecordPayment;
+
+  /// No description provided for @ledgerOtherRecordMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'The balance of that account does not change: record the money that came there separately.'**
+  String get ledgerOtherRecordMoney;
+
+  /// No description provided for @ledgerOnlyYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you see this.'**
+  String get ledgerOnlyYou;
+
   /// No description provided for @ledgerPartnerSeesExpense.
   ///
   /// In en, this message translates to:

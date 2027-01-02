@@ -8603,6 +8603,33 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get ledgerFromOtherAccount => 'Со счёта в другой валюте';
+
+  @override
+  String get ledgerToOtherAccount => 'На счёт в другой валюте';
+
+  @override
+  String ledgerOtherNotLeft(String currency) {
+    return 'Повседневные траты не изменятся: деньги ушли не с ваших счетов в $currency. Остаток того счёта не изменится: оплату запишите там отдельно.';
+  }
+
+  @override
+  String ledgerOtherNotCome(String currency) {
+    return 'Повседневные траты не изменятся: деньги пришли не на ваши счета в $currency. Остаток того счёта не изменится: поступление запишите там отдельно.';
+  }
+
+  @override
+  String get ledgerOtherRecordPayment =>
+      'Остаток того счёта не изменится: оплату запишите там отдельно.';
+
+  @override
+  String get ledgerOtherRecordMoney =>
+      'Остаток того счёта не изменится: поступление запишите там отдельно.';
+
+  @override
+  String get ledgerOnlyYou => 'Это видите только вы.';
+
+  @override
   String ledgerPartnerSeesExpense(String name) {
     return '$name увидит сумму, день, доли и «За что»';
   }

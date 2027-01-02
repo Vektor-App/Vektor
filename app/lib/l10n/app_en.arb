@@ -6084,6 +6084,27 @@
       }
     }
   },
+  "ledgerFromOtherAccount": "From an account in another currency",
+  "ledgerToOtherAccount": "To an account in another currency",
+  "ledgerOtherNotLeft": "Your everyday spending does not change: the money did not leave your accounts in {currency}. The balance of that account does not change either: record the payment there separately.",
+  "@ledgerOtherNotLeft": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerOtherNotCome": "Your everyday spending does not change: the money did not come to your accounts in {currency}. The balance of that account does not change either: record the money that came there separately.",
+  "@ledgerOtherNotCome": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerOtherRecordPayment": "The balance of that account does not change: record the payment there separately.",
+  "ledgerOtherRecordMoney": "The balance of that account does not change: record the money that came there separately.",
+  "ledgerOnlyYou": "Only you see this.",
   "ledgerPartnerSeesExpense": "{name} will see the amount, the day, the shares and “What for”",
   "@ledgerPartnerSeesExpense": {
     "placeholders": {

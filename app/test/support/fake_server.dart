@@ -1444,6 +1444,7 @@ class FakeServer {
     // Who has recorded it. Null: the payer.
     bool? isOwn,
     String? at,
+    bool isOtherCurrency = false,
   }) {
     final rows = shares == null ? settlements : sharedExpenses;
     final id =
@@ -1456,6 +1457,7 @@ class FakeServer {
       'payer': payer.name,
       if (shares != null) ...{'shares': shares.toJson(), 'what_for': whatFor},
       'deleted': false,
+      'is_other_currency': isOtherCurrency,
     };
     _addSharedHistory(
       id,
@@ -2221,6 +2223,7 @@ class FakeServer {
           transactionId: transactionId,
           isOwn: true,
           at: '2026-12-24T11:30:00.000Z',
+          isOtherCurrency: payload['isOtherCurrency'] == true,
         );
         change();
 
@@ -2229,15 +2232,18 @@ class FakeServer {
           'transactionId': transactionId,
         };
       case 'editSharedExpense' || 'editSettlement':
-        changeShared(
-          (payload['expenseId'] ?? payload['settlementId'])! as String,
-          {
-            for (final key in ['amount', 'date', 'payer', 'shares'])
-              key: ?payload[key],
-            if (payload['whatFor'] case final String text)
-              'whatFor': text.isEmpty ? null : text,
-          },
-        );
+        final id = (payload['expenseId'] ?? payload['settlementId'])! as String;
+        final became = {
+          for (final key in ['amount', 'date', 'payer', 'shares'])
+            key: ?payload[key],
+          if (payload['whatFor'] case final String text)
+            'whatFor': text.isEmpty ? null : text,
+        };
+        if (became.isNotEmpty) changeShared(id, became);
+        // It is in no history.
+        if (payload['isOtherCurrency'] case final bool isOther) {
+          _sharedRow(id)['is_other_currency'] = isOther;
+        }
         change();
 
         return null;

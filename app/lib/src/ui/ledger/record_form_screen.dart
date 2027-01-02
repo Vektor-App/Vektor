@@ -55,7 +55,7 @@ const _maxPercentApart = 5;
 const _pageSize = 20;
 
 /// Of an edit, each is sent by itself.
-enum _Field { amount, date, payer, shares, whatFor }
+enum _Field { amount, date, payer, shares, whatFor, isOtherCurrency }
 
 /// A shared expense or a settlement: a new one, the content of a [record], or
 /// what a transaction was for. Closes with true when it is saved (UC-23).
@@ -118,8 +118,9 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
   /// Null: today.
   late LocalDate? _day = widget.record?.date ?? widget.entry?.day;
 
-  /// Null until another one is chosen.
-  ({Account? account})? _account;
+  /// Null until another one is chosen. Null in it: none of these, `isOther` says
+  /// whether it is one in another currency.
+  ({Account? account, bool isOther})? _account;
 
   /// The record that the transaction is linked to, or null in it for a new one.
   /// Null until it is chosen.
@@ -337,7 +338,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
     final account = !hasAccount
         ? null
         : switch (_account) {
-            (:final account) => account,
+            (:final account, isOther: _) => account,
             null =>
               entry?.account ??
                   accounts
@@ -350,6 +351,31 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
 
     bool isKept(_Field field, bool isSame) =>
         isSame && !_unconfirmed.contains(field);
+    final changedPayer =
+        record == null || isKept(_Field.payer, payer == record.payer)
+        ? null
+        : payer;
+    // Of what is not changed here the other one can have changed something.
+    final savedPayer = changedPayer ?? now?.payer ?? payer;
+
+    final wasOther = now?.isOtherCurrency ?? false;
+    final isOther = _account?.isOther ?? wasOther;
+    final canBeOther = record == null
+        ? hasAccount
+        : !ledger.hasTransaction(record.id) &&
+              (isSettlement || savedPayer == Payer.me);
+    final hasOther =
+        canBeOther &&
+        // It can be taken off also when the module is off meanwhile.
+        (ledger.settings.hasSecondCurrency || isOther || wasOther);
+    // The server can still have the choice from before the other one became the
+    // payer, and does not say it: it would count again. The module can be off
+    // since then, the currency stays.
+    final mayBeOther =
+        !isSettlement &&
+        changedPayer == Payer.me &&
+        ledger.settings.secondCurrency != null;
+
     final changes = record == null
         ? null
         : (
@@ -357,14 +383,33 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
                 ? null
                 : amount,
             date: isKept(_Field.date, day == record.date) ? null : day,
-            payer: isKept(_Field.payer, payer == record.payer) ? null : payer,
+            payer: changedPayer,
             shares: isKept(_Field.shares, _isSameShares(shares, record.shares))
                 ? null
                 : shares,
             whatFor: isKept(_Field.whatFor, whatFor == (record.whatFor ?? ''))
                 ? null
                 : whatFor,
+            isOtherCurrency:
+                !canBeOther ||
+                    isKept(
+                      _Field.isOtherCurrency,
+                      isOther == wasOther && !mayBeOther,
+                    )
+                ? null
+                : isOther,
           );
+    // The other one does not see that.
+    final isOnlyOther =
+        changes ==
+        (
+          amount: null,
+          date: null,
+          payer: null,
+          shares: null,
+          whatFor: null,
+          isOtherCurrency: isOther,
+        );
     final isUnchanged =
         changes ==
             (
@@ -373,16 +418,13 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
               payer: null,
               shares: null,
               whatFor: null,
+              isOtherCurrency: null,
             ) ||
         there != null && there.id == subject!.purpose?.sharedRecordId;
 
-    // Of what is not changed here the other one can have changed something.
     final savedAmount = changes == null || changes.amount != null || now == null
         ? amount
         : Money(now.minor, currency);
-    final savedPayer = changes == null
-        ? payer
-        : changes.payer ?? now?.payer ?? payer;
     final savedShares = changes == null
         ? shares
         : changes.shares ?? now?.shares ?? shares;
@@ -449,7 +491,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
         : claimOf(savedAmount!, savedPayer, savedShares);
     final settlementNotes = [
       // Without an account the everyday spending changes too.
-      if (!hasAccount || account != null || isSecond)
+      if (!hasAccount || account != null || isSecond || isOther)
         texts.ledgerSettlementNoteText,
       if (name != null) texts.ledgerPartnerSeesSettlement(name),
     ];
@@ -480,6 +522,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
                           amount: changes.amount,
                           date: changes.date,
                           payer: changes.payer,
+                          isOtherCurrency: changes.isOtherCurrency,
                         )
                       : EditSharedExpense(
                           id,
@@ -489,6 +532,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
                           payer: changes.payer,
                           shares: changes.shares,
                           whatFor: changes.whatFor,
+                          isOtherCurrency: changes.isOtherCurrency,
                         )
                 : isSettlement
                 ? RecordSettlement(
@@ -500,6 +544,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
                     transactionId: subject?.transaction.id,
                     accountId: account?.id,
                     expectStatus: expectStatus,
+                    isOtherCurrency: hasOther && isOther ? true : null,
                   )
                 : RecordSharedExpense(
                     id,
@@ -512,6 +557,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
                     transactionId: subject?.transaction.id,
                     accountId: account?.id,
                     expectStatus: expectStatus,
+                    isOtherCurrency: hasOther && isOther ? true : null,
                   ),
       missing: off == null ? missing : ledgerOffText(texts, off),
       moduleOff: off == null ? null : [PairsOffBlock(data: data, module: off)],
@@ -556,6 +602,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
             if (changes?.payer != null) _Field.payer,
             if (changes?.shares != null) _Field.shares,
             if (changes?.whatFor != null) _Field.whatFor,
+            if (changes?.isOtherCurrency != null) _Field.isOtherCurrency,
           };
         });
         widget.onMayBeSaved?.call(true);
@@ -713,19 +760,42 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
                             ),
                         ],
                       ),
-                    if (hasAccount)
+                    if (hasAccount || hasOther)
                       AccountChoice(
-                        label: payer == Payer.me
+                        label: savedPayer == Payer.me
                             ? texts.debtFromAccount
                             : texts.debtToAccount,
-                        accounts: accounts,
+                        // An edit does not record a transaction.
+                        accounts: record == null ? accounts : const [],
                         value: account,
                         error: isAccountGone ? texts.entryAccountGone : null,
                         noneNote: isSecond
                             ? null
-                            : _noneNote(context, payer!, claim, name: name),
-                        onChanged: (account) =>
-                            setState(() => _account = (account: account)),
+                            : _noneNote(
+                                context,
+                                savedPayer!,
+                                claim,
+                                name: name,
+                              ),
+                        other: !hasOther
+                            ? null
+                            : (
+                                label: otherAccountText(texts, savedPayer!),
+                                note: otherAccountNote(
+                                  texts,
+                                  savedPayer,
+                                  currency,
+                                  isSecond: isSecond,
+                                ),
+                                isChosen: isOther,
+                                onChosen: () => setState(
+                                  () =>
+                                      _account = (account: null, isOther: true),
+                                ),
+                              ),
+                        onChanged: (account) => setState(
+                          () => _account = (account: account, isOther: false),
+                        ),
                       ),
                     if (draft != null)
                       SharesField(
@@ -778,7 +848,11 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
               title: texts.ledgerPartnerSeesExpense(name),
               text: texts.ledgerPartnerSeesNot,
             ),
-          if (record != null && name != null && !isDeleted && !isBroken)
+          if (record != null &&
+              name != null &&
+              !isDeleted &&
+              !isBroken &&
+              !isOnlyOther)
             WarningBlock(
               tone: Tone.info,
               title: texts.ledgerPartnerSees(name),

@@ -52,6 +52,29 @@ String linkedRecordText(AppLocalizations texts, LinkedRecord linked) =>
       partnerText(texts, linked.pair),
     );
 
+/// `From an account in another currency`, or to one.
+String otherAccountText(AppLocalizations texts, Payer payer) =>
+    payer == Payer.me
+    ? texts.ledgerFromOtherAccount
+    : texts.ledgerToOtherAccount;
+
+/// What that means for the user in a ledger in [currency], and what is left to
+/// do. The second one is not a part of the everyday spending.
+String otherAccountNote(
+  AppLocalizations texts,
+  Payer payer,
+  Currency currency, {
+  required bool isSecond,
+}) => [
+  switch ((isSecond, payer)) {
+    (true, Payer.me) => texts.ledgerOtherRecordPayment,
+    (true, Payer.partner) => texts.ledgerOtherRecordMoney,
+    (false, Payer.me) => texts.ledgerOtherNotLeft(currency.code),
+    (false, Payer.partner) => texts.ledgerOtherNotCome(currency.code),
+  },
+  texts.ledgerOnlyYou,
+].join('\n');
+
 /// `With sam`. Of a deleted account only that.
 String ledgerWithText(AppLocalizations texts, Pair pair) =>
     switch (pair.partner) {

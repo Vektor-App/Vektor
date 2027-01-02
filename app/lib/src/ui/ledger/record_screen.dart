@@ -196,7 +196,18 @@ class RecordScreen extends StatelessWidget {
                 ),
               ),
             ),
-          if (ledger.isFree(record))
+          if (record.isOtherCurrency)
+            WarningBlock(
+              tone: Tone.info,
+              title: otherAccountText(texts, record.payer),
+              text: otherAccountNote(
+                texts,
+                record.payer,
+                currency,
+                isSecond: currency != ledger.settings.primaryCurrency,
+              ),
+            )
+          else if (ledger.isFree(record))
             WarningBlock(
               tone: Tone.info,
               title: texts.ledgerNoTransaction,

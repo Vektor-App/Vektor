@@ -8620,6 +8620,33 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get ledgerFromOtherAccount => 'From an account in another currency';
+
+  @override
+  String get ledgerToOtherAccount => 'To an account in another currency';
+
+  @override
+  String ledgerOtherNotLeft(String currency) {
+    return 'Your everyday spending does not change: the money did not leave your accounts in $currency. The balance of that account does not change either: record the payment there separately.';
+  }
+
+  @override
+  String ledgerOtherNotCome(String currency) {
+    return 'Your everyday spending does not change: the money did not come to your accounts in $currency. The balance of that account does not change either: record the money that came there separately.';
+  }
+
+  @override
+  String get ledgerOtherRecordPayment =>
+      'The balance of that account does not change: record the payment there separately.';
+
+  @override
+  String get ledgerOtherRecordMoney =>
+      'The balance of that account does not change: record the money that came there separately.';
+
+  @override
+  String get ledgerOnlyYou => 'Only you see this.';
+
+  @override
   String ledgerPartnerSeesExpense(String name) {
     return '$name will see the amount, the day, the shares and “What for”';
   }

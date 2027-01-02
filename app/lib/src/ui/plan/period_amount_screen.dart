@@ -6,6 +6,7 @@ import '../../local/account.dart';
 import '../../local/user_data.dart';
 import '../amount_field.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../done_message.dart';
 import '../entry/entry_builder.dart';
@@ -255,9 +256,7 @@ class _PeriodAmountScreenState extends State<PeriodAmountScreen> {
           ),
         if (item != null)
           AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.betweenCards,
+            child: CardFields(
               children: [
                 DateField(
                   label: texts.planFrom,

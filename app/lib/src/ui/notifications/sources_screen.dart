@@ -9,6 +9,7 @@ import '../../local/template_row.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../control.dart';
 import '../day_text.dart';
 import '../empty_state.dart';
@@ -148,31 +149,36 @@ class SourcesScreen extends StatelessWidget {
                       return ScreenLayout(
                         header: header,
                         children: [
-                          EmptyState(
-                            title: texts.sourcesNone,
-                            text: texts.sourcesNoneText,
-                            action: (
-                              label: texts.sourcesConnect,
-                              onPressed: () => _handleConnect(context, channel),
-                            ),
-                          ),
-
-                          // Only the phone can take it back.
-                          if (access.data ?? false)
-                            WarningBlock(
-                              tone: Tone.info,
-                              title: texts.sourcesAccessLeft,
-                              text: texts.sourcesAccessLeftText,
-                              actions: [
-                                TextButton(
-                                  onPressed: channel.openAccessSettings,
-                                  child: Text(texts.connectOpenSettings),
+                          CardGroup(
+                            children: [
+                              EmptyState(
+                                title: texts.sourcesNone,
+                                text: texts.sourcesNoneText,
+                                action: (
+                                  label: texts.sourcesConnect,
+                                  onPressed: () =>
+                                      _handleConnect(context, channel),
                                 ),
-                              ],
-                            ),
+                              ),
 
-                          if (all.isNotEmpty)
-                            ButtonNote(texts.sourcesEachPhone),
+                              // Only the phone can take it back.
+                              if (access.data ?? false)
+                                WarningBlock(
+                                  tone: Tone.info,
+                                  title: texts.sourcesAccessLeft,
+                                  text: texts.sourcesAccessLeftText,
+                                  actions: [
+                                    TextButton(
+                                      onPressed: channel.openAccessSettings,
+                                      child: Text(texts.connectOpenSettings),
+                                    ),
+                                  ],
+                                ),
+
+                              if (all.isNotEmpty)
+                                ButtonNote(texts.sourcesEachPhone),
+                            ],
+                          ),
                         ],
                       );
                     }
@@ -383,11 +389,15 @@ class _SourceCard extends StatelessWidget {
                 ),
 
                 if (isGone)
-                  Text(texts.sourceGone, style: textTheme.bodySmall)
+                  AtMost.of(Text(texts.sourceGone, style: textTheme.bodySmall))
                 else if (isHidden)
-                  Text(texts.sourceAccountHidden, style: textTheme.bodySmall)
+                  AtMost.of(
+                    Text(texts.sourceAccountHidden, style: textTheme.bodySmall),
+                  )
                 else if (account == null)
-                  Text(texts.sourceNoAccountText, style: textTheme.bodySmall),
+                  AtMost.of(
+                    Text(texts.sourceNoAccountText, style: textTheme.bodySmall),
+                  ),
 
                 _Line(
                   label: texts.sourceLast,
@@ -478,9 +488,11 @@ class _Silence extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.inline,
         children: [
-          Text(
-            texts.silenceText,
-            style: Theme.of(context).textTheme.bodyMedium,
+          AtMost.of(
+            Text(
+              texts.silenceText,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
           ),
 
           // In a column when half of the card is not enough for a label.
@@ -506,11 +518,13 @@ class _Silence extends StatelessWidget {
             },
           ),
 
-          TextButton(
-            onPressed: onHide,
-            child: Text(
-              texts.silenceHide,
-              semanticsLabel: '${texts.silenceHide}: ${source.appLabel}',
+          AtMost.of(
+            TextButton(
+              onPressed: onHide,
+              child: Text(
+                texts.silenceHide,
+                semanticsLabel: '${texts.silenceHide}: ${source.appLabel}',
+              ),
             ),
           ),
         ],

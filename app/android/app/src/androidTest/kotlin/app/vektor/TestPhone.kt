@@ -1,13 +1,22 @@
 package app.vektor
 
+import android.app.Activity
 import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
+import android.os.Process
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.UiDevice
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.flutter.FlutterInjector
+import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.dart.DartExecutor.DartCallback
 import io.flutter.view.FlutterCallbackInformation
 import java.io.File
@@ -21,7 +30,12 @@ private const val LISTENER = "app.vektor/app.vektor.VektorListenerService"
 const val SHELL = "com.android.shell"
 
 /** The app of `tool/notification_poster`. */
-private const val POSTER = "app.vektor.poster"
+const val POSTER = "app.vektor.poster"
+
+private val ICONS = listOf("MainActivity", "IconSea", "IconForest", "IconGraphite")
+
+/** The name of an engine that outlives its activity. */
+private const val ENGINE = "test"
 
 /** What the user and the other apps do. Also for the Dart tests, see [serve]. */
 object TestPhone {
@@ -41,19 +55,94 @@ object TestPhone {
 
     /**
      * The capture deletes nothing: a session is saved, but the keyring does not
-     * give its token. Before the preferences are read: this is their file, with
-     * `sessionId` = "1".
+     * give its token. Before the preferences are read.
      */
-    fun keepInbox() {
-        val key = "sessionId".toByteArray()
-        val value = byteArrayOf(0x2A, 1, '1'.code.toByte())
-        val entry = byteArrayOf(0x0A, key.size.toByte()) + key +
-            byteArrayOf(0x12, value.size.toByte()) + value
+    fun keepInbox() = savePreferences("sessionId" to "1")
+
+    /** Texts and booleans, as the whole file. Before it is read for the first time. */
+    fun savePreferences(vararg values: Pair<String, Any>) {
+        fun field(tag: Int, bytes: ByteArray) = byteArrayOf(tag.toByte(), bytes.size.toByte()) + bytes
+        val entries = values.map { (name, value) ->
+            val saved = when (value) {
+                is Boolean -> byteArrayOf(0x08, if (value) 1 else 0)
+                else -> field(0x2A, "$value".toByteArray())
+            }
+            field(0x0A, field(0x0A, name.toByteArray()) + field(0x12, saved))
+        }
 
         File(context.filesDir, "datastore/FlutterSharedPreferences.preferences_pb").run {
             parentFile!!.mkdirs()
-            writeBytes(byteArrayOf(0x0A, entry.size.toByte()) + entry)
+            writeBytes(entries.reduce(ByteArray::plus))
         }
+    }
+
+    /** What a launcher shows of Vektor: the names of the pictures. */
+    fun icons(): List<String> = context.getSystemService(LauncherApps::class.java)
+        .getActivityList(context.packageName, Process.myUserHandle())
+        .map {
+            // It can be off by now.
+            val info = context.packageManager
+                .getActivityInfo(it.componentName, PackageManager.MATCH_DISABLED_COMPONENTS)
+            context.resources.getResourceEntryName(info.iconResource)
+        }
+
+    /** Only these aliases are on; without any it is as after the installation. */
+    fun setIcons(vararg enabled: String) {
+        for (alias in ICONS) {
+            context.packageManager.setComponentEnabledSetting(
+                ComponentName(context, "app.vektor.$alias"),
+                when {
+                    enabled.isEmpty() -> PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+                    alias in enabled -> PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    else -> PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                },
+                PackageManager.DONT_KILL_APP,
+            )
+        }
+    }
+
+    /** The activity that the user sees. */
+    fun shownActivity(): Activity? = onMain {
+        ActivityLifecycleMonitorRegistry.getInstance()
+            .getActivitiesInStage(Stage.RESUMED)
+            .singleOrNull()
+    }
+
+    /** As a launcher does it. The app runs in [engine]. */
+    fun tapIcon(alias: String, engine: FlutterEngine): Activity {
+        FlutterEngineCache.getInstance().put(ENGINE, engine)
+        shell(
+            "am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " +
+                "-f 0x10200000 -n app.vektor/.$alias --es cached_engine_id $ENGINE",
+        )
+        waitFor("app", 60) { shownActivity() != null }
+
+        return shownActivity()!!
+    }
+
+    /**
+     * The user leaves the app, the icon becomes [icon], and Android closes the
+     * activity. The Dart test in it goes on.
+     */
+    private fun leaveUntilIcon(icon: String) {
+        // The question about notifications covers it for a moment.
+        waitFor("app") { shownActivity() != null }
+        val activity = shownActivity()!!
+        secondEngine = onMain {
+            activity.intent.putExtra("destroy_engine_with_activity", false)
+            FlutterActivity::class.java.getDeclaredMethod("getFlutterEngine")
+                .apply { isAccessible = true }
+                .invoke(activity) as FlutterEngine
+        }
+
+        shell("input keyevent KEYCODE_HOME")
+        waitFor(icon) { icons() == listOf(icon) }
+        waitFor("end of the activity") { onMain { activity.isDestroyed } }
+    }
+
+    fun isStopped(activity: Activity): Boolean = onMain {
+        ActivityLifecycleMonitorRegistry.getInstance()
+            .getLifecycleStageOf(activity) == Stage.STOPPED
     }
 
     /** Shows a notification of [SHELL], or updates the one with this [tag]. */
@@ -90,7 +179,7 @@ object TestPhone {
     }
 
     /** Nothing was caught from [packageName] for so many [days]. */
-    private fun setSilent(packageName: String, days: Long) =
+    fun setSilent(packageName: String, days: Long) =
         inbox.writableDatabase.execSQL(
             "UPDATE watched SET last_caught_at = ? WHERE package = ?",
             arrayOf<Any>(System.currentTimeMillis() - days * 24 * 60 * 60 * 1000, packageName),
@@ -100,7 +189,7 @@ object TestPhone {
      * The time of the periodic work [name] has come. Gives what Vektor shows after
      * it.
      */
-    private fun runWork(name: String): String {
+    fun runWork(name: String): String {
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
         SilenceWorker.schedule(context)
         PurgeWorker.schedule(context)
@@ -144,8 +233,8 @@ object TestPhone {
         instrumentation.waitForIdleSync()
     }
 
-    fun waitFor(what: String, condition: () -> Boolean) {
-        val end = SystemClock.uptimeMillis() + 20_000
+    fun waitFor(what: String, seconds: Int = 20, condition: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + seconds * 1000
 
         while (!condition()) {
             check(SystemClock.uptimeMillis() < end) { "No $what" }
@@ -156,6 +245,8 @@ object TestPhone {
     /** One command a connection, for `support.dart` of the Dart tests. */
     @JvmStatic
     fun serve() {
+        // A phone keeps the icon of the last test.
+        setIcons()
         // Turns the accessibility on. During the first test that would look like
         // something that the test has left behind.
         UiDevice.getInstance(instrumentation)
@@ -188,6 +279,9 @@ object TestPhone {
         "closeShade" -> shell("cmd statusbar collapse")
         "letPost" ->
             shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
+        "icons" -> icons().joinToString(",")
+        "leaveUntilIcon" -> leaveUntilIcon(words[1])
+        "tapIcon" -> tapIcon(words[1], secondEngine!!)
         "settle" -> settle()
         "clear" -> clear()
         "keepInbox" -> keepInbox()

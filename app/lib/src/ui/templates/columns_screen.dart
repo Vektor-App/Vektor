@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../parse/statement_trial.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../choice_screen.dart';
 import '../screen_layout.dart';
 
@@ -59,8 +60,11 @@ class _ColumnsScreenState extends State<ColumnsScreen> {
               : () => Navigator.of(context).pop(_chosen),
         ),
       ],
+      notice: AtMost(
+        width: AtMost.line,
+        child: Text(texts.statementFieldDescriptionText),
+      ),
       children: [
-        Text(texts.statementFieldDescriptionText),
         AppCard(
           hasRows: true,
           child: Column(

@@ -5,11 +5,11 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../day_text.dart';
 import '../done_message.dart';
 import '../screen_layout.dart';
-import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
 import 'plan_item_text.dart';
@@ -103,42 +103,44 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       unconfirmedLeave: planLeave(texts, isNew: false),
       onDone: () => closeWith(context, texts.planSaved),
       builder: (errorOf, _) => [
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.betweenCards,
-            children: [
-              ScheduleFields(
-                day: _day,
-                account: accounts.firstWhere(
-                  (account) => account.id == _accountId,
-                  orElse: () => accounts.first,
-                ),
-                accounts: accounts,
-                onDay: (day) => setState(() => _day = day),
-                onAccount: (id) => setState(() => _accountId = id),
-              ),
-              ReasonField(
-                controller: _reason,
-                error: errorOf('reason'),
-                onChanged: () => setState(() {}),
-              ),
-            ],
-          ),
-        ),
-        if (nextPayout != null && _day != schedule.day)
-          WarningBlock(
-            tone: Tone.info,
-            icon: Icons.flag_outlined,
-            // After a delayed payout the server decides which month is next.
-            title: nextPayout.compareTo(today) < 0
-                ? texts.payoutDayStays(text(nextPayout))
-                : texts.payoutDayStaysThen(
-                    text(nextPayout),
-                    text(inNextMonth(nextPayout, _day)),
+        CardGroup(
+          children: [
+            AppCard(
+              child: CardFields(
+                children: [
+                  ScheduleFields(
+                    day: _day,
+                    account: accounts.firstWhere(
+                      (account) => account.id == _accountId,
+                      orElse: () => accounts.first,
+                    ),
+                    accounts: accounts,
+                    onDay: (day) => setState(() => _day = day),
+                    onAccount: (id) => setState(() => _accountId = id),
                   ),
-            text: texts.payoutDayStaysText,
-          ),
+                  ReasonField(
+                    controller: _reason,
+                    error: errorOf('reason'),
+                    onChanged: () => setState(() {}),
+                  ),
+                ],
+              ),
+            ),
+            if (nextPayout != null && _day != schedule.day)
+              WarningBlock(
+                tone: Tone.info,
+                icon: Icons.flag_outlined,
+                // After a delayed payout the server decides which month is next.
+                title: nextPayout.compareTo(today) < 0
+                    ? texts.payoutDayStays(text(nextPayout))
+                    : texts.payoutDayStaysThen(
+                        text(nextPayout),
+                        text(inNextMonth(nextPayout, _day)),
+                      ),
+                text: texts.payoutDayStaysText,
+              ),
+          ],
+        ),
       ],
     );
   }

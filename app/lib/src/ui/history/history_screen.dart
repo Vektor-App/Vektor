@@ -12,6 +12,7 @@ import '../../local/user_data.dart';
 import '../accounts/archive_text.dart';
 import '../accounts/restore_button.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../day_text.dart';
 import '../debts/debt_text.dart';
 import '../debts/debts_builder.dart';
@@ -27,11 +28,9 @@ import '../feed/feed_notes.dart';
 import '../ledger/ledger_builder.dart';
 import '../ledger/ledger_text.dart';
 import '../money_text.dart';
-import '../read_whole.dart';
 import '../review/review_section.dart';
 import '../savings/savings_text.dart';
 import '../screen_layout.dart';
-import '../section.dart';
 import '../sun_block.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -42,10 +41,6 @@ import 'stale_hold_card.dart';
 import 'transaction_line.dart';
 import 'transaction_screen.dart';
 import 'transaction_text.dart';
-
-/// Two columns: the second one is at least as wide as a phone.
-const _twoColumnsFrom =
-    2 * Section.width + AppSpace.cardPadding + 2 * AppSpace.screenEdge;
 
 /// One account: what is on it and its transactions, the last one first (UC-14).
 class HistoryScreen extends StatelessWidget {
@@ -217,11 +212,11 @@ class HistoryScreen extends StatelessWidget {
     final note = archived != null
         ? archivedOn(context, archived.archivedAt, shown.now, timeZone)
         : accountNote(texts, account);
+    final header = BackHeader(
+      title: account.name,
+      subtitle: account.isPrimary ? note : currencyLabel(note, own),
+    );
     final top = [
-      BackHeader(
-        title: account.name,
-        subtitle: account.isPrimary ? note : currencyLabel(note, own),
-      ),
       if (shown.offlineSince != null) OfflineMark(shown: shown),
       ?joinedNotes(
         data: data,
@@ -230,29 +225,32 @@ class HistoryScreen extends StatelessWidget {
         accounts: accounts,
         all: all,
       ),
-      if (archived != null) ...[
-        WarningBlock(
-          tone: Tone.info,
-          title: texts.historyArchived,
-          text: lastBalance == null
-              ? texts.historyArchivedText
-              : texts.historyArchivedBalance(
-                  moneyText(context, lastBalance.available),
-                ),
+      if (archived != null)
+        CardGroup(
+          children: [
+            WarningBlock(
+              tone: Tone.info,
+              title: texts.historyArchived,
+              text: lastBalance == null
+                  ? texts.historyArchivedText
+                  : texts.historyArchivedBalance(
+                      moneyText(context, lastBalance.available),
+                    ),
+            ),
+            for (final line in restoreEffect(context, archived, lastBalance))
+              Text(line),
+            RestoreButton(
+              data: data,
+              kind: ArchivedKind.account,
+              id: archived.id,
+              name: archived.name,
+              label: texts.accountRestore,
+              done: texts.accountRestored,
+              isOffline: shown.offlineSince != null,
+            ),
+            if (shown.offlineSince != null) ButtonNote(texts.connectionNeeded),
+          ],
         ),
-        for (final line in restoreEffect(context, archived, lastBalance))
-          Text(line),
-        RestoreButton(
-          data: data,
-          kind: ArchivedKind.account,
-          id: archived.id,
-          name: archived.name,
-          label: texts.accountRestore,
-          done: texts.accountRestored,
-          isOffline: shown.offlineSince != null,
-        ),
-        if (shown.offlineSince != null) ButtonNote(texts.connectionNeeded),
-      ],
       if (shown.feed == null)
         NoFeedBlock(
           isUnreadable: shown.isUnreadable,
@@ -260,42 +258,50 @@ class HistoryScreen extends StatelessWidget {
           currency: currency,
           timeZone: timeZone,
         ),
-      if (balance != null && isActive)
-        _Balance(
-          balance: balance,
-          isProvisional: shown.hasUnsent,
-          now: shown.now,
-          timeZone: timeZone,
-        ),
-      for (final warning in shown.feed?.warnings ?? const <Warning>[])
-        if (warning is SetAsideMoreThanBalance &&
-            warning.accountId == account.id &&
-            balance != null)
-          _Tied(
-            data: data,
-            account: account,
-            feed: shown.feed!,
-            above: warning.amount,
-            tied: balance.available + warning.amount,
-          ),
       if (isActive)
-        Wrap(
-          spacing: AppSpace.inline,
-          runSpacing: AppSpace.inline,
+        // How to correct a balance stands under what is wrong with it.
+        CardGroup(
           children: [
-            SecondaryButton(
-              label: texts.balanceTitle,
-              onPressed: () => open(
-                BalanceScreen(
-                  data: data,
-                  currency: currency,
-                  timeZone: timeZone,
-                  account: account,
-                ),
+            if (balance != null)
+              _Balance(
+                balance: balance,
+                isProvisional: shown.hasUnsent,
+                now: shown.now,
+                timeZone: timeZone,
               ),
+            for (final warning in shown.feed?.warnings ?? const <Warning>[])
+              if (warning is SetAsideMoreThanBalance &&
+                  warning.accountId == account.id &&
+                  balance != null)
+                _Tied(
+                  data: data,
+                  account: account,
+                  feed: shown.feed!,
+                  above: warning.amount,
+                  tied: balance.available + warning.amount,
+                ),
+            Wrap(
+              spacing: AppSpace.inline,
+              runSpacing: AppSpace.inline,
+              children: [
+                SecondaryButton(
+                  label: texts.balanceTitle,
+                  onPressed: () => open(
+                    BalanceScreen(
+                      data: data,
+                      currency: currency,
+                      timeZone: timeZone,
+                      account: account,
+                    ),
+                  ),
+                ),
+                if (days.isNotEmpty)
+                  SecondaryButton(
+                    label: texts.historyAdd,
+                    onPressed: handleAdd,
+                  ),
+              ],
             ),
-            if (days.isNotEmpty)
-              SecondaryButton(label: texts.historyAdd, onPressed: handleAdd),
           ],
         ),
       // With a connection they are sent in a moment.
@@ -350,6 +356,7 @@ class HistoryScreen extends StatelessWidget {
         if (transactions.where((one) => !staleHolds.contains(one)).toList()
             case final transactions when transactions.isNotEmpty)
           _Day(
+            key: ValueKey(day),
             title: day == dayOf(shown.now)
                 ? texts.today
                 : dayText(context, day, today: dayOf(shown.now)),
@@ -372,61 +379,17 @@ class HistoryScreen extends StatelessWidget {
           ),
     ];
 
-    return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) =>
-              constraints.maxWidth < _twoColumnsFrom || days.isEmpty
-              ? Center(
-                  child: SizedBox(
-                    width: Section.width,
-                    child: _Blocks([...top, ...list]),
-                  ),
-                )
-              : Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: 3 * Section.width,
-                    ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: Section.width,
-                          child: ReadWhole(
-                            child: _Blocks(top, isPrimary: false),
-                          ),
-                        ),
-                        Expanded(child: ReadWhole(child: _Blocks(list))),
-                      ],
-                    ),
-                  ),
-                ),
-        ),
-      ),
+    // A day is not divided between two blocks.
+    final blocks = blocksOf(list, (day) => day.transactions.length);
+
+    return LongScreen(
+      children: [
+        header,
+        CardColumns(children: [...top, ...?blocks.firstOrNull]),
+        for (final block in blocks.skip(1)) CardColumns(children: block),
+      ],
     );
   }
-}
-
-/// Only what is near the window is built: a history can be of many years.
-class _Blocks extends StatelessWidget {
-  const _Blocks(this.children, {this.isPrimary = true});
-
-  final List<Widget> children;
-
-  /// The keys of the keyboard scroll this one.
-  final bool isPrimary;
-
-  @override
-  Widget build(BuildContext context) => ListView.separated(
-    primary: isPrimary,
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpace.screenEdge,
-      vertical: AppSpace.cardPadding,
-    ),
-    itemCount: children.length,
-    separatorBuilder: (_, _) => const SizedBox(height: AppSpace.betweenCards),
-    itemBuilder: (_, index) => children[index],
-  );
 }
 
 /// More is set aside than there is on the [account], and for what (UC-6.3). How
@@ -558,6 +521,7 @@ class _Day extends StatelessWidget {
     required this.currency,
     required this.timeZone,
     required this.onOpen,
+    super.key,
   });
 
   final String title;

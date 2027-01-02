@@ -11,6 +11,7 @@ import '../../local/settings.dart';
 import '../../local/user_data.dart';
 import '../accounts/restore_first.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../entry/closed_period.dart';
 import '../exchange/exchange_builder.dart';
@@ -340,26 +341,29 @@ class _CancelAssignmentScreenState extends State<CancelAssignmentScreen> {
             title: brokenPurposeText(texts, brokenWith),
             text: texts.pairBrokenText,
           )
-        else ...[
-          BalanceEffect(
-            shown: shown,
-            timeZone: timeZone,
-            was: const [],
-            becomes: const [],
-            effect: effect,
+        else
+          CardGroup(
+            children: [
+              BalanceEffect(
+                shown: shown,
+                timeZone: timeZone,
+                was: const [],
+                becomes: const [],
+                effect: effect,
+              ),
+              if (isLater)
+                WarningBlock(tone: Tone.info, title: texts.assignArchived),
+              if (effect.correctsReserve)
+                const ClosedPeriodNote(correctsReserve: true),
+              Text(
+                isExchange
+                    ? texts.exchangeUndoText
+                    : otherSide == null
+                    ? texts.assignCancelStays
+                    : texts.assignCancelTransfer,
+              ),
+            ],
           ),
-          if (isLater)
-            WarningBlock(tone: Tone.info, title: texts.assignArchived),
-          if (effect.correctsReserve)
-            const ClosedPeriodNote(correctsReserve: true),
-          Text(
-            isExchange
-                ? texts.exchangeUndoText
-                : otherSide == null
-                ? texts.assignCancelStays
-                : texts.assignCancelTransfer,
-          ),
-        ],
       ],
     );
   }

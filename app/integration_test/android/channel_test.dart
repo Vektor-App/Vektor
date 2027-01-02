@@ -4,6 +4,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol/patrol.dart';
 import 'package:vektor_app/main.dart' as app;
+import 'package:vektor_app/src/app_icon/android_app_icon.dart';
+import 'package:vektor_app/src/ui/palettes.dart';
+import 'package:vektor_app/testing.dart';
 
 import '../../test/capture/notification_channel_contract.dart';
 import 'support.dart';
@@ -60,6 +63,25 @@ void main() {
     expect(seen.current, isTrue);
     await seen.cancel();
     await phone.setAccess(isGranted: false);
+  });
+
+  // The change would close the app under the settings.
+  patrolTest('S-34 the icon stays while the settings of the phone are open', (
+    $,
+  ) async {
+    await app.main();
+    await $.pump();
+    const icon = AndroidAppIcon();
+    await icon.show(AppPalette.forest);
+
+    await NotificationChannel().openAppSettings();
+    await _waitFor(AppLifecycleState.paused);
+    await ask('settle');
+    expect(await ask('icons'), 'ic_launcher');
+
+    await ask('back');
+    await _waitFor(AppLifecycleState.resumed);
+    await icon.show(AppPalette.warmRoad);
   });
 }
 

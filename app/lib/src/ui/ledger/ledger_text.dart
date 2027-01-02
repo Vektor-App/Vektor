@@ -5,11 +5,11 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/account_transaction.dart';
 import '../../local/pair.dart';
 import '../../local/shared_record.dart';
+import '../card_columns.dart';
 import '../day_text.dart';
 import '../debts/debt_text.dart';
 import '../money_text.dart';
 import '../pairs/pair_text.dart';
-import '../theme.dart';
 import 'ledger_builder.dart';
 
 /// `Sam paid`, or who gave the money. The other one is [name].
@@ -201,9 +201,7 @@ class LinkedRecordChange extends StatelessWidget {
     final other = above(linked, this.amount);
     final dayName = day == null ? null : dayText(context, day, today: today);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.betweenCards,
+    return CardGroup(
       children: [
         Text(
           texts.debtLinkedAmount(

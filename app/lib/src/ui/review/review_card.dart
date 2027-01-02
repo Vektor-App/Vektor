@@ -6,6 +6,7 @@ import '../../local/account.dart';
 import '../../local/account_transaction.dart';
 import '../../local/time_zone.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../day_text.dart';
 import '../history/transaction_text.dart';
 import '../history/transfer_route.dart';
@@ -124,7 +125,7 @@ class ReviewCard extends StatelessWidget {
                 : summary,
           ),
           if (sorted case final sorted?)
-            _inset(Text(_whyLate(context, sorted))),
+            _inset(AtMost.of(Text(_whyLate(context, sorted)))),
           // In line with the text.
           if (onOpenLate case final onOpenLate?)
             Align(
@@ -138,7 +139,7 @@ class ReviewCard extends StatelessWidget {
                 }),
               ),
             ),
-          for (final text in _why(context)) _inset(Text(text)),
+          for (final text in _why(context)) _inset(AtMost.of(Text(text))),
           if (refusal case final refusal?) _inset(refusal),
           _inset(
             Wrap(

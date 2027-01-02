@@ -7,6 +7,7 @@ import 'package:vektor_app/src/ui/plan/schedule_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/columns.dart';
 import '../../support/broken_words.dart';
 import '../../support/forecast.dart';
 import 'plan_support.dart' show dayOf;
@@ -257,6 +258,11 @@ void main() {
     await tester.pumpAndSettle();
     // February has 28 days.
     expect(find.text('Jan 15, 2027 stays, then Feb 28, 2027'), findsOneWidget);
+    await expectTogether(
+      tester,
+      'Reason',
+      'Jan 15, 2027 stays, then Feb 28, 2027',
+    );
     await tester.enterText(app.field('Reason'), 'New employer');
     await tester.pump();
     await app.submit();

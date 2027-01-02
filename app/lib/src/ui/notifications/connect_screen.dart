@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../capture/notification_channel.dart';
 import '../../local/auth.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../refusal_block.dart';
 import '../screen_layout.dart';
 import '../seen_whole.dart';
@@ -178,11 +179,8 @@ class _ConnectScreenState extends State<ConnectScreen> with SingleAction {
             ),
           ),
         ],
-        children: [
-          if (error != null) RefusalBlock(code: error.code),
-
-          ...children,
-        ],
+        notice: error == null ? null : RefusalBlock(code: error.code),
+        children: children,
       ),
     );
   }
@@ -411,9 +409,12 @@ class _Lines extends StatelessWidget {
                 mark,
 
                 Expanded(
-                  child: WholeWords(
-                    text,
-                    style: Theme.of(context).textTheme.bodyLarge!,
+                  child: AtMost(
+                    width: AtMost.line,
+                    child: WholeWords(
+                      text,
+                      style: Theme.of(context).textTheme.bodyLarge!,
+                    ),
                   ),
                 ),
               ],

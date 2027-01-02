@@ -8,6 +8,7 @@ import '../amount_field.dart';
 import '../app_card.dart';
 import '../assign/assign_parts.dart';
 import '../assign/assign_subject.dart';
+import '../card_columns.dart';
 import '../choice_screen.dart';
 import '../command_form.dart';
 import '../entry/closed_period.dart';
@@ -331,9 +332,7 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
           ),
         if (side == null && !isSideGone && account != null)
           AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.betweenCards,
+            child: CardFields(
               children: [
                 AccountField(
                   label: isExpense
@@ -363,10 +362,13 @@ class _AssignExchangeScreenState extends State<AssignExchangeScreen> {
               ],
             ),
           ),
-        if (amounts != null) ...[
-          AppCard(child: RateLine(amounts: amounts)),
-          ExchangeNote(amounts: amounts, isInto: isInto),
-        ],
+        if (amounts != null)
+          CardGroup(
+            children: [
+              AppCard(child: RateLine(amounts: amounts)),
+              ExchangeNote(amounts: amounts, isInto: isInto),
+            ],
+          ),
         if (isInClosedPeriod(shown.feed, day)) const ClosedPeriodNote(),
       ],
     );

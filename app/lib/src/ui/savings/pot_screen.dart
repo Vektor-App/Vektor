@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../day_text.dart';
 import '../empty_state.dart';
 import '../assign/paid_with_screen.dart';
@@ -277,13 +278,19 @@ class PotScreen extends StatelessWidget {
         if (isOffline) OfflineMark(shown: shown),
         if (deletedFrom != null)
           PlannedDeletion(day: deletedFrom, today: today),
-        _Accumulated(view: view),
-        ?_state(
-          context,
-          view,
-          today,
-          onMoveDate: edit == null ? null : handleMoveDate,
-          onReduce: edit == null ? null : () => handlePlan(isAmountFirst: true),
+        CardGroup(
+          children: [
+            _Accumulated(view: view),
+            ?_state(
+              context,
+              view,
+              today,
+              onMoveDate: edit == null ? null : handleMoveDate,
+              onReduce: edit == null
+                  ? null
+                  : () => handlePlan(isAmountFirst: true),
+            ),
+          ],
         ),
         _Facts(
           view: view,

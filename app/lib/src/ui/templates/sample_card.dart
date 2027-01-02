@@ -6,6 +6,7 @@ import '../../parse/bank_reading.dart' show Span;
 import '../../parse/own_words.dart';
 import '../../parse/template_preview.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../money_text.dart';
 import '../seen_whole.dart';
@@ -73,9 +74,7 @@ class SampleCard extends StatelessWidget {
     ];
 
     return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.betweenCards,
+      child: CardGroup(
         children: [
           if (reason != null)
             SeenWhole(

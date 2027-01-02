@@ -10,10 +10,14 @@ abstract final class AppRadius {
 }
 
 abstract final class AppSpace {
-  static const screenEdge = 14.0;
-  static const cardPadding = 20.0;
-  static const betweenCards = 12.0;
+  static const screenEdge = 12.0;
+  static const cardPadding = 16.0;
+  static const betweenCards = 8.0;
+  static const betweenFields = 12.0;
   static const inline = 8.0;
+
+  /// Not a token: the sides of a row or a button in a card, in the highlight.
+  static const rowPadding = 12.0;
 }
 
 abstract final class AppSize {
@@ -38,6 +42,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.ok,
     required this.okSoft,
     required this.warn,
+    required this.light,
   });
 
   static AppColors of(BuildContext context) =>
@@ -53,6 +58,10 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color ok;
   final Color okSoft;
   final Color warn;
+
+  /// The light variant of the same palette, for what is light in both. Not from
+  /// `Theme.of`: its text styles cannot be animated to those of a plain theme.
+  final ThemeData Function() light;
 
   // Always replaced as a whole, by another theme.
   @override
@@ -70,76 +79,76 @@ class AppColors extends ThemeExtension<AppColors> {
           ok: Color.lerp(ok, other.ok, t)!,
           okSoft: Color.lerp(okSoft, other.okSoft, t)!,
           warn: Color.lerp(warn, other.warn, t)!,
+          light: t < 0.5 ? light : other.light,
         );
 }
 
-final lightTheme = _theme(
-  background: const Color(0xFFFBECE6),
-  scheme: const ColorScheme(
-    brightness: Brightness.light,
-    primary: Color(0xFF6D2460),
-    onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: Color(0xFFF6DDEA),
-    onPrimaryContainer: Color(0xFF6D2460),
-    secondary: Color(0xFF6D2460),
-    onSecondary: Color(0xFFFFFFFF),
-    secondaryContainer: Color(0xFFF6DDEA),
-    onSecondaryContainer: Color(0xFF6D2460),
-    surface: Color(0xFFFFFFFF),
-    onSurface: Color(0xFF3A1A35),
-    onSurfaceVariant: Color(0xFF74546C),
-    outline: Color(0xFFEED6CD),
-    outlineVariant: Color(0xFFEED6CD),
-    error: Color(0xFFB02318),
-    onError: Color(0xFFFFFFFF),
-    errorContainer: Color(0xFFFFE0DA),
-    onErrorContainer: Color(0xFFB02318),
-  ),
-  colors: const AppColors(
-    sun: Color(0xFFFFC95C),
-    sunDeep: Color(0xFFE79A17),
-    sunSoft: Color(0xFFFFF0CF),
-    onSun: Color(0xFF3A1A35),
-    rail: Color(0xFFE3BFB3),
-    ok: Color(0xFF1F6A45),
-    okSoft: Color(0xFFDDF0E2),
-    warn: Color(0xFF8A4300),
-  ),
-);
+/// One variant of a palette, by the roles of `docs/ui/tokens.json`.
+class PaletteColors {
+  const PaletteColors.light({
+    required this.bg,
+    required this.surface,
+    required this.text,
+    required this.muted,
+    required this.accent,
+    required this.onAccent,
+    required this.accentSoft,
+    required this.line,
+    required this.sun,
+    required this.onSun,
+    required this.rail,
+  }) : brightness = Brightness.light,
+       sunDeep = const Color(0xFFE79A17),
+       sunSoft = const Color(0xFFFFF0CF),
+       warn = const Color(0xFF8A4300),
+       ok = const Color(0xFF1F6A45),
+       okSoft = const Color(0xFFDDF0E2),
+       bad = const Color(0xFFAC2218),
+       badSoft = const Color(0xFFFFE0DA);
 
-final darkTheme = _theme(
-  background: const Color(0xFF1C111E),
-  scheme: const ColorScheme(
-    brightness: Brightness.dark,
-    primary: Color(0xFFF2B5E1),
-    onPrimary: Color(0xFF2C1029),
-    primaryContainer: Color(0xFF4A2B47),
-    onPrimaryContainer: Color(0xFFF2B5E1),
-    secondary: Color(0xFFF2B5E1),
-    onSecondary: Color(0xFF2C1029),
-    secondaryContainer: Color(0xFF4A2B47),
-    onSecondaryContainer: Color(0xFFF2B5E1),
-    surface: Color(0xFF2B1C2E),
-    onSurface: Color(0xFFFBEFF3),
-    onSurfaceVariant: Color(0xFFC3A9BF),
-    outline: Color(0xFF47324A),
-    outlineVariant: Color(0xFF47324A),
-    error: Color(0xFFFFA195),
-    onError: Color(0xFF2C1029),
-    errorContainer: Color(0xFF4E2529),
-    onErrorContainer: Color(0xFFFFA195),
-  ),
-  colors: const AppColors(
-    sun: Color(0xFFF5BC4B),
-    sunDeep: Color(0xFFE79A17),
-    sunSoft: Color(0xFF48351C),
-    onSun: Color(0xFF3A1A35),
-    rail: Color(0xFF644767),
-    ok: Color(0xFF86D9A9),
-    okSoft: Color(0xFF1F3F2F),
-    warn: Color(0xFFFFCB7D),
-  ),
-);
+  const PaletteColors.dark({
+    required this.bg,
+    required this.surface,
+    required this.text,
+    required this.muted,
+    required this.accent,
+    required this.onAccent,
+    required this.accentSoft,
+    required this.line,
+    required this.sun,
+    required this.onSun,
+    required this.rail,
+  }) : brightness = Brightness.dark,
+       sunDeep = const Color(0xFFE79A17),
+       sunSoft = const Color(0xFF48351C),
+       warn = const Color(0xFFFFCB7D),
+       ok = const Color(0xFF86D9A9),
+       okSoft = const Color(0xFF1F3F2F),
+       bad = const Color(0xFFFFA195),
+       badSoft = const Color(0xFF4E2529);
+
+  final Brightness brightness;
+  final Color bg;
+  final Color surface;
+  final Color text;
+  final Color muted;
+  final Color accent;
+  final Color onAccent;
+  final Color accentSoft;
+  final Color line;
+  final Color sun;
+  final Color onSun;
+  final Color rail;
+
+  // The same in every palette.
+  final Color sunDeep;
+  final Color sunSoft;
+  final Color warn;
+  final Color ok;
+  final Color okSoft;
+  final Color bad;
+  final Color badSoft;
+}
 
 /// All figures of Nunito have one width, so columns of numbers line up.
 final _textTheme = TextTheme(
@@ -260,11 +269,31 @@ WidgetStateBorderSide _ring(
       : other,
 );
 
-ThemeData _theme({
-  required Color background,
-  required ColorScheme scheme,
-  required AppColors colors,
+/// Every variant of every palette. [light] is the light one of the same palette.
+ThemeData paletteTheme(
+  PaletteColors colors, {
+  required ThemeData Function() light,
 }) {
+  final scheme = ColorScheme(
+    brightness: colors.brightness,
+    primary: colors.accent,
+    onPrimary: colors.onAccent,
+    primaryContainer: colors.accentSoft,
+    onPrimaryContainer: colors.accent,
+    secondary: colors.accent,
+    onSecondary: colors.onAccent,
+    secondaryContainer: colors.accentSoft,
+    onSecondaryContainer: colors.accent,
+    surface: colors.surface,
+    onSurface: colors.text,
+    onSurfaceVariant: colors.muted,
+    outline: colors.line,
+    outlineVariant: colors.line,
+    error: colors.bad,
+    onError: colors.onAccent,
+    errorContainer: colors.badSoft,
+    onErrorContainer: colors.bad,
+  );
   final text = _textTheme.apply(
     fontFamily: 'Nunito',
     bodyColor: scheme.onSurface,
@@ -282,14 +311,26 @@ ThemeData _theme({
 
   return ThemeData(
     colorScheme: scheme,
-    scaffoldBackgroundColor: background,
+    scaffoldBackgroundColor: colors.bg,
     fontFamily: 'Nunito',
     textTheme: text,
     iconTheme: IconThemeData(color: scheme.onSurface),
     // The smaller controls of a desktop would be under 44.
     visualDensity: VisualDensity.standard,
     materialTapTargetSize: MaterialTapTargetSize.padded,
-    extensions: [colors],
+    extensions: [
+      AppColors(
+        sun: colors.sun,
+        sunDeep: colors.sunDeep,
+        sunSoft: colors.sunSoft,
+        onSun: colors.onSun,
+        rail: colors.rail,
+        ok: colors.ok,
+        okSoft: colors.okSoft,
+        warn: colors.warn,
+        light: light,
+      ),
+    ],
     splashFactory: NoSplash.splashFactory,
     filledButtonTheme: FilledButtonThemeData(
       style:
@@ -309,7 +350,7 @@ ThemeData _theme({
         TextButton.styleFrom(
           minimumSize: const Size.square(AppSize.touchTarget),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.cardPadding - AppSpace.inline,
+            horizontal: AppSpace.rowPadding,
             vertical: AppSpace.inline,
           ),
           shape: buttonShape,
@@ -332,7 +373,7 @@ ThemeData _theme({
       filled: true,
       fillColor: WidgetStateColor.resolveWith(
         (states) =>
-            states.contains(WidgetState.disabled) ? scheme.outline : background,
+            states.contains(WidgetState.disabled) ? scheme.outline : colors.bg,
       ),
       hoverColor: scheme.primaryContainer,
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),

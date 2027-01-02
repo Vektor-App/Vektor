@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../local/theme_setting.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
 import '../app_scope.dart';
@@ -61,6 +62,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final timeZone = settings?.timeZone;
         final currency = settings?.primaryCurrency;
         final threshold = settings?.threshold;
+        final AppLook(:mode, :palette) = AppScope.of(context).theme.value;
         final language =
             settings?.language ??
             Language.values.byName(
@@ -95,7 +97,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     Entry(
                       title: texts.theme,
-                      value: themeName(texts, AppScope.of(context).theme.value),
+                      value:
+                          '${paletteName(texts, palette)} · '
+                          '${themeName(texts, mode)}',
+                      wrapsValue: true,
                       onTap: () => open(const ThemeScreen()),
                     ),
                     Entry(

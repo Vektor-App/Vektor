@@ -1588,6 +1588,7 @@ The e2e `S-15` comes in phase 43.
 **Tests that must go green:**
 - E2E: `S-20` — `app/integration_test/desktop/scenarios_test.dart`
 - Unit (widget): `S-20b`
+- Unit (widget): `S-8e` — a switched-on scenario that makes a later payout short does not change which payouts the feed shows — `app/test/ui/feed/forecast_test.dart` — AC-203
 
 **Verify:** `(cd app && flutter test --exclude-tags harness,golden test && ../tool/with_server.sh flutter test integration_test/desktop/scenarios_test.dart -d macos)`; `scenarios.py tests app server packages --only S-20`.
 
@@ -1700,7 +1701,7 @@ These phases do not depend on 68–71. Phases 72–80 do not change the server c
 - `app/test/ui/theme_test.dart`, `states_test.dart`; `docs/ui/components/light.png`, `dark.png`
 
 **Steps:**
-1. `cardPadding` 16, `betweenCards` 8, `screenEdge` 12; `inline` 8 and `touchTarget` 44 stay. Tokens, theme and tests change in this one PR.
+1. `cardPadding` 16, `betweenCards` 8, `screenEdge` 12; `inline` 8 and `touchTarget` 44 stay. `betweenFields` 12 is new: the fields of a form, which used `betweenCards`, keep their distance, so that a label belongs to the field under it. Tokens, theme and tests change in this one PR.
 2. A pressable line inside a card: the highlight begins 4 from the edge of the card and keeps 12 to the text, so the text is in line with the other texts at 16.
 3. Fix the places that had the old numbers as literals and that now clip or misalign, also in a large font.
 4. Take the pictures of the components again: `VEKTOR_SHOWCASE=../docs/ui/components flutter test test/ui/states_test.dart` in `app/`.
@@ -2023,6 +2024,29 @@ These phases do not depend on 68–71. Phases 72–80 do not change the server c
 **`👤 user`:** the description and the topics of the repository on GitHub, when the text is accepted.
 
 **Not in this phase:** a README in Russian, a guide for contributors.
+
+## Phase 86 — The screens of a correction agree with the server
+
+**Goal:** what the app says before a transaction is corrected, deleted or its assignment is cancelled is proved to be what the server counts; the documents say where the app may count by itself.
+**Covers:** S-26f (the app side); D-2.
+**Depends on:** —
+
+**Files / modules:**
+- `docs/design.md` — principle 1, D-2 (the exception), §4.6 (`correctionEffect`, `BalanceEffect`), §13
+- `app/test/integration/correction_effect_test.dart`
+- `app/lib/src/ui/history/correction_effect.dart` and its tests `correction_test.dart`, `correction_safety_test.dart` — what the test finds (step 3)
+
+**Steps:**
+1. D-2 allows a count on the client only for what a change will do, before it is sent, and only with a test against the real server. `PlanTotal`, which is neither, goes away in phase 73.
+2. The test opens the real screens on random transactions, reads "was → becomes", sends the command and compares both ways: what is shown is right, and what changes is shown. The expected refusal is checked too.
+3. A difference that it finds is corrected in the app when the server is right by the spec, else it is a question for the user.
+
+**Tests that must go green:**
+- Integration (capture harness): `S-26f` — `app/test/integration/correction_effect_test.dart`
+
+**Verify:** `(cd app && ../tool/with_server.sh flutter test --tags harness test/integration/correction_effect_test.dart)`; a broken line in `correction_effect.dart` and in `balance_effect.dart` makes it red.
+
+**Not in this phase:** another day or account, debts, ledgers, exchanges, payouts and holds in this test.
 
 ## Traceability
 

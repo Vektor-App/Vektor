@@ -255,6 +255,7 @@ void main() {
     await openSavings(app);
     await openPot(app, 'Laptop');
     await app.tap(find.text(_archive));
+    await tester.pumpAndSettle();
     await app.tap(find.widgetWithText(Chip, 'Release'));
     await tester.pumpAndSettle();
     app.server.losesAnswerTo = 'POST /v1/commands';

@@ -10,7 +10,7 @@ Since 2027-01-01 "Warm road" is one of four palettes and the default one, see "P
 
 ## Tokens
 
-`docs/ui/tokens.json`: `color.light` and `color.dark` by role, type, radii, spacing, the opacity of hover and press. In Flutter: `ColorScheme` and `TextTheme`, plus a `ThemeExtension` for the roles Material does not have (`sun`, `rail`, `ok`, `warn` and their soft pairs).
+`docs/ui/tokens.json`: `color` by palette, `light` or `dark`, and role (`color.sea.dark.bg`), type, radii, spacing, the opacity of hover and press. In Flutter: `ColorScheme` and `TextTheme`, plus a `ThemeExtension` for the roles Material does not have (`sun`, `rail`, `ok`, `warn` and their soft pairs).
 
 ### Spacing
 
@@ -20,34 +20,37 @@ Decided by the user on 2027-01-01, to scroll less:
 |---|---|---|
 | `cardPadding`, inside a card | 20 | 16 |
 | `betweenCards` | 12 | 8 |
+| `betweenFields` | 12 | 12 |
 | `screenEdge` | 14 | 12 |
 | `inline` | 8 | 8 |
 | `touchTarget` | 44 | 44, never less |
 
+`betweenFields`, between the fields of a form, was `betweenCards`. It came from the UX review of phase 74, not from the user: with 8 a label reads as part of the field above it.
+
 A line that can be pressed inside a card keeps 12 from the edge of its highlight to the text: the highlight begins 4 from the edge of the card, so the text is in line with the other texts at 16.
 
-`docs/ui/tokens.json` still has the old values and only Warm road. It changes together with the code: the file, the theme and the tests that check them (also `states_test.dart` and the pictures of the components) in one change. Then `color` has the four palettes by the names of `AppPalette`: `warmRoad`, `sea`, `forest`, `graphite`, each with `light` and `dark` and in them the same roles as now (`color.light.bg` becomes `color.warmRoad.light.bg`); `font`, `radius`, `space`, `size` and `state` stay one for all.
+`docs/ui/tokens.json` changes together with the code: the file, the theme and the tests that check them (also `states_test.dart` and the pictures of the components) in one change. `color` has the four palettes by the names of `AppPalette`: `warmRoad`, `sea`, `forest`, `graphite`, each with `light` and `dark` and in them the same roles (`color.warmRoad.light.bg`); `font`, `radius`, `space`, `size` and `state` stay one for all.
 
 ### Palettes
 
-Chosen by the user on 2027-01-01. The palette and the mode (as in the system, light, dark) are two settings of the device. Each cell is light / dark.
+Chosen by the user on 2027-01-01. The palette and the mode (as in the system, light, dark) are two settings of the device. The screen "Theme" calls them "Mode" and "Palette", and its row in the settings shows both: "Sea · Same as the system". Each cell is light / dark.
 
 | Role | Warm road (default) | Sea | Forest | Graphite |
 |---|---|---|---|---|
 | `bg` | #FBECE6 / #1C111E | #E6F0F5 / #0B1822 | #EFF2E4 / #121A11 | #F1F1F4 / #111114 |
 | `surface` | #FFFFFF / #2B1C2E | #FFFFFF / #142735 | #FFFFFF / #1E291C | #FFFFFF / #1E1E23 |
 | `text` | #3A1A35 / #FBEFF3 | #0E2A3D / #EAF4FA | #1E2C1C / #F0F5EA | #1B1B20 / #F3F3F6 |
-| `muted` | #74546C / #C3A9BF | #48657A / #A3BCCC | #556350 / #B0BFA8 | #5E5E68 / #B0B0BB |
+| `muted` | #74546C / #C3A9BF | #466277 / #A3BCCC | #556350 / #B0BFA8 | #5E5E68 / #B0B0BB |
 | `accent` | #6D2460 / #F2B5E1 | #0F4C75 / #9CD0F2 | #34552F / #BFDDA4 | #2A2A31 / #DAD5F7 |
 | `onAccent` | #FFFFFF / #2C1029 | #FFFFFF / #08243A | #FFFFFF / #16270F | #FFFFFF / #1B1B20 |
-| `accentSoft` | #F6DDEA / #4A2B47 | #D5E8F4 / #1F4059 | #DFEBD2 / #34492C | #E3E2EC / #383845 |
+| `accentSoft` | #F6DDEA / #4A2B47 | #D5E8F4 / #1F4059 | #DFEBD2 / #2F4127 | #E3E2EC / #383845 |
 | `line` | #EED6CD / #47324A | #CBDDE7 / #2A4356 | #D8DFC6 / #384834 | #DCDCE2 / #3A3A43 |
 | `sun` | #FFC95C / #F5BC4B | #86D6E4 / #6CC5D6 | #CFE06E / #C3D45F | #CBC2FA / #B9AEF2 |
 | `onSun` | #3A1A35 / #3A1A35 | #0E2A3D / #0A2333 | #1E2C1C / #1E2C1C | #1B1B20 / #1B1B20 |
 | `rail` | #E3BFB3 / #644767 | #AECBDA / #3D6078 | #BECBA6 / #55694C | #C4C4CE / #565662 |
 | `ok` | #1F6A45 / #86D9A9 | the same | the same | the same |
 | `okSoft` | #DDF0E2 / #1F3F2F | the same | the same | the same |
-| `bad` | #B02318 / #FFA195 | the same | the same | the same |
+| `bad` | #AC2218 / #FFA195 | the same | the same | the same |
 | `badSoft` | #FFE0DA / #4E2529 | the same | the same | the same |
 | `sunDeep` | #E79A17 / #E79A17 | the same | the same | the same |
 | `sunSoft` | #FFF0CF / #48351C | the same | the same | the same |
@@ -71,8 +74,8 @@ Decided by the user on 2027-01-01. It replaces the centred column of phone width
 - It holds for every screen after the sign-in: the sections and what opens from them, such as the page of a payout, the breakdown, a savings pot, a transaction, the settings. The columns share the whole width; from two columns on none is narrower than 366, a card on a phone. With larger letters of the system the widths of the table grow by the same factor.
 - The cards have one order, the one of the phone. The columns are filled from top to bottom, the first one first, so that the tallest is as short as possible. So reading, a screen reader and the Tab key go down a column and then to the next one, in the order of the phone. What belongs together (a card and its warning) is not divided. Cards do not move to another column while the user types or opens something in them.
 - With fewer cards than columns there are as many columns as cards. Nothing is cut to the height of a phone: the screen scrolls as a whole, and a short one begins at the top.
-- A form is divided the same way, by groups of fields. A field is 480 wide at most; in a wide card the fields stand side by side, in their order. A button is 480 wide at most and stands after the last field. Where it is always seen on a phone, it is so here too.
-- A long list (transactions, lines of an import, currencies) is divided into blocks, and each block has its own columns. A list with days has whole days in a block: it ends with the day in which it has reached 100 rows. Any other list has 100 rows in a block. Inside a block the order goes down the first column, then the next one; after its last column comes the next block, which begins in the first column under the block before it. A day is not divided between columns. A line of text is 720 wide at most.
+- A form is divided the same way, by groups of fields. A field is 480 wide at most; in a wide card the fields stand side by side, in their order, when each gets its whole 480 (more with larger letters). A button is 480 wide at most and stands after the last field, under the column of the last card. Where it is always seen on a phone, it is so here too.
+- A long list (transactions, lines of an import, currencies) is divided into blocks, and each block has its own columns. A list with days has whole days in a block: it ends with the day in which it has reached 100 rows. Any other list has 100 rows in a block. Inside a block the order goes down the first column, then the next one; after its last column comes the next block, which begins in the first column under the block before it. In a list without days a thin line across the window and a gap of 24 stand between two blocks, so that the order does not look broken; with one column there is neither. A day is not divided between columns. Where the lines stand inside one card (a statement with more than 8 lines), the card has the columns, from 356 each; a shorter statement has one column. A line of text is 720 wide at most.
 - The editor of a statement template (`UC-17_Editor_statement*`) is the only exception to the order and to the scrolling as a whole: from two columns on what is recognized and the page of the file stay in sight beside the fields. The Tab key and a screen reader go through the fields first, then through these.
 - Small panels over a screen keep the size of their content: the day of the month, the calendar, the clock.
 - The sign-in and a new password before the first screen stay one card in the centre, 480 wide at most.
@@ -278,7 +281,7 @@ Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), las
 - `UC-17_Editor_statement`, `UC-17_Editor_statement_pdf`: made with a statement of the user, which stays on the device. The form has what the file says clearly; the rest is marked and is not guessed, and until it is filled in nothing is said about what is read. First stand the name and what was not clear when the file was opened: these fields stay there when they are filled in. Under them is "What is recognized", then the main columns that the file has said: the day, the text, the amount, the balance and the row by which the file is recognized, with the note that this text is saved on the server and goes into an exported file; when the user has chosen a row in which not every cell is a known name of a column, a yellow block asks to check it for a name or a number of the account. How the file is recognized and read, the text of the template and the export are hidden under "More settings", which opens by itself when something in it is wrong. "Save" is always seen, with how many lines are read and how many not, and with the names of the fields that are missing (three, then how many more), or that every line is in another currency and which one the account has. From two columns on what is recognized and the page of a PDF are beside the fields and stay in sight. "What is recognized" has each line with the date, the text and the signed amount, how many are read and how many not, with the number, the reason and the text of these, and the balance. When the column of the balance leaves out lines, a yellow block says how many are read without it and offers "Do not read the balance". Another one says that every amount is an income, or that the file would not be recognized by this template. A new template needs a name, such as that of the bank; in the list "Statements, CSV" stands under it. Columns are chosen by their name and what is in them. When several columns have a currency, a yellow block says so and asks for the amount and its currency: without both "Save" waits. On a page of a PDF the lines between the columns are moved by a finger or with buttons, and only the part of the page with the table is shown. Its texts grow with the font; when the table is wider than the screen, a sentence above it and a bar under it say that there is more. Without a file the fields of the columns say that a sample file is needed to change them. A form in which nothing was changed closes without a question. When a column that looks like the balance is not chosen, a sentence at that field says what it is good for. The number of columns is never asked: it comes from the file. When it is another one than in the saved template, a yellow block says both. A template can be opened without a file, then its columns cannot be changed. While the file is read, "Save" waits.
 - `UC-17_Templates_import`: says when this app already has a template, and advises to try the new one on an own notification.
 - `ForecastChart`: the usual line is solid, the cautious one dashed, each has its name and last amount in words; the first shortfall is a dot, a red month and a red block under the chart. A screen reader gets one sentence with both corridors. A single payout has no lines.
-- `PayoutRoad`: the title is "Free after the payout", not "Payouts": the amounts are what is free, not the size of the payout. Two columns, cautious and usual; when they do not fit, the amounts stand under the date with their names. The first payout is open, any other opens on a tap. At once there are the 3 nearest payouts and, when it is further away, the first one with a shortfall in the main forecast, not in a scenario; where payouts are left out between them, the line of the road is broken. "Show all 12" under the list shows the rest, "Show fewer" folds them; it is folded again the next time the app is opened. The same on every width. The group of contributions, here and on the page of a payout, is "Contributions to savings pots and the cushion". Red marks only the first shortfall, a small dot is a payout without remarks, instead of green flags.
+- `PayoutRoad`: the title is "Free after the payout", not "Payouts": the amounts are what is free, not the size of the payout. Two columns, cautious and usual; when they do not fit, the amounts stand under the date with their names. The first payout is open, any other opens on a tap. At once there are the 3 nearest payouts and, when it is further away, the first one with a shortfall in the main forecast, not in a scenario; where payouts are left out between them, the line of the road is broken. "Show all 12" under the list shows the rest, "Show fewer" folds them; it is folded again after the feed is left. The same on every width. The group of contributions, here and on the page of a payout, is "Contributions to savings pots and the cushion". Red marks only the first shortfall, a small dot is a payout without remarks, instead of green flags.
 - `UC-7_Feed_*`: the chart says "Forecast without a contingency reserve, most likely overstated" only while the line is not set, with "Set the amount", which opens the form of the line.
 - `UC-7_Payout_*`: the lines go from what is free before the payout to what is free after it and always add up. The first payout starts from "You can spend before it" less the everyday spending that is still ahead. While some records are not sent, "can spend" has them and the forecast does not: then the line is "Free before", and a block says so, also at the chart.
 - `UC-7_Payout_*`: from the payday on the first payout has "Confirm the payout".

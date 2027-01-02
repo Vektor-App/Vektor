@@ -11,6 +11,7 @@ import 'package:vektor_app/src/ui/history/transaction_screen.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/columns.dart';
 import 'debts_support.dart';
 
 void main() {
@@ -107,6 +108,7 @@ void main() {
     expect(find.text('Closed on Dec 21'), findsOneWidget);
     expect(find.text('Ash'), findsNothing);
     await app.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
 
     await app.tap(find.text('Archived'));
     await app.waitFor(find.text('Archived people'));
@@ -116,6 +118,7 @@ void main() {
 
     expect(app.lastPayload, {'kind': 'counterparty', 'id': ash});
     expect(find.text('The archive is empty'), findsOneWidget);
+    expectFirstCardUnderTitle(tester);
     await app.tap(find.byTooltip('Back'));
     await app.waitFor(find.text('You owe'));
     expect(find.text('Ash'), findsOneWidget);

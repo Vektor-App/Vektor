@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the main Android manifest and the data extraction rules (T-I9).
+# Checks the main Android manifest and the data extraction rules (T-I9, T-I10).
 # Example: tool/check_android_sources.sh [path to the repository]
 set -euo pipefail
 
@@ -11,9 +11,21 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
+# The icons (D-22), with what is on in a new installation.
+ICONS = {
+    ".MainActivity": "true",
+    ".IconSea": "false",
+    ".IconForest": "false",
+    ".IconGraphite": "false",
+}
+ACTIVITY = ".VektorActivity"
+LAUNCHER = [
+    ("action", "android.intent.action.MAIN"),
+    ("category", "android.intent.category.LAUNCHER"),
+]
 # With the permission that others need to start it.
 EXPORTED = {
-    ("activity", ".MainActivity"): None,
+    **{("activity-alias", name): None for name in ICONS},
     ("service", ".VektorListenerService"):
         "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
 }
@@ -26,6 +38,14 @@ DOMAINS = (
     "root", "file", "database", "sharedpref", "external",
     "device_root", "device_file", "device_database", "device_sharedpref",
 )
+
+
+def filters(component):
+    return [
+        sorted((e.tag, e.get(ANDROID + "name") or "") for e in intent_filter)
+        for intent_filter in component.iterfind("intent-filter")
+    ]
+
 
 root = Path(sys.argv[1])
 sources = root / "app/android/app/src"
@@ -40,6 +60,10 @@ for name, value in ATTRIBUTES.items():
 
 for e in manifest.iter():
     name = e.get(ANDROID + "name")
+    is_icon = e.tag == "activity-alias" and name in ICONS
+    if not is_icon and any(set(LAUNCHER) <= set(f) for f in filters(e)):
+        errors.append(f"{e.tag} {name} must not have a launcher icon")
+
     exported = e.get(ANDROID + "exported") not in (None, "false")
     if not exported:
         continue
@@ -49,6 +73,25 @@ for e in manifest.iter():
     elif EXPORTED[e.tag, name] not in (None, e.get(ANDROID + "permission")):
         errors.append(
             f"exported {e.tag} {name} must be protected by {EXPORTED[e.tag, name]}"
+        )
+
+icons = {
+    e.get(ANDROID + "name"): e for e in manifest.iterfind("application/activity-alias")
+}
+for name, enabled in ICONS.items():
+    icon = icons.get(name)
+    if icon is None:
+        errors.append(f"activity-alias {name} is missing")
+        continue
+
+    for key, value in {
+        "enabled": enabled, "exported": "true", "targetActivity": ACTIVITY,
+    }.items():
+        if icon.get(ANDROID + key) != value:
+            errors.append(f'activity-alias {name} must have android:{key}="{value}"')
+    if filters(icon) != [LAUNCHER]:
+        errors.append(
+            f"activity-alias {name} must have one intent filter, MAIN and LAUNCHER"
         )
 
 # A resource qualifier or a build type would replace the checked file.

@@ -143,7 +143,7 @@ void main() {
   });
 
   // AC-210.
-  testApp('the switch of the icon is under the palettes, with its warning', (
+  testApp('S-34d: the switch is under the palettes, with its warning', (
     tester,
     app,
   ) async {
@@ -201,7 +201,7 @@ void main() {
     expectLook(tester, AppPalette.forest.dark);
   });
 
-  testApp('no switch where the icon cannot change', (tester, app) async {
+  testApp('S-34d: no switch where the icon cannot change', (tester, app) async {
     await app.show();
     await app.signIn();
     await openTheme(tester, app);

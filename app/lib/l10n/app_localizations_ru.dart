@@ -434,6 +434,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Иконка меняется, когда вы выходите из приложения или блокируете экран. Приложение при этом закрывается: всё, что вы не сохранили, пропадёт. Ярлык на главном экране может исчезнуть или сдвинуться.';
 
   @override
+  String get iconFollowsThemeWeb => 'Меняется иконка вкладки.';
+
+  @override
   String get mainCurrency => 'Основная валюта';
 
   @override

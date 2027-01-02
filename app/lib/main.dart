@@ -7,7 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import 'l10n/app_localizations.dart';
-import 'src/app_icon/android_app_icon.dart';
+import 'src/app_icon/android_app_icon.dart'
+    if (dart.library.js_interop) 'src/app_icon/web_app_icon.dart';
 import 'src/capture/capture_port.dart'
     if (dart.library.js_interop) 'src/capture/no_capture.dart';
 import 'src/capture/notification_channel.dart';
@@ -38,7 +39,7 @@ Future<void> main() async {
   const files = PlatformFileAccess();
   final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   final notifications = isAndroid ? NotificationChannel() : null;
-  final appIcon = isAndroid ? const AndroidAppIcon() : null;
+  final appIcon = openAppIcon();
   final capture = openCaptureControl();
   final apps = notifications == null
       ? null

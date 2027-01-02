@@ -797,6 +797,12 @@ abstract class AppLocalizations {
   /// **'The icon changes when you leave the app or lock the screen. The app closes then: what you have not saved is lost. Its shortcut on the home screen may disappear or move.'**
   String get iconFollowsThemeAndroid;
 
+  /// No description provided for @iconFollowsThemeWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'The icon of the tab changes.'**
+  String get iconFollowsThemeWeb;
+
   /// No description provided for @mainCurrency.
   ///
   /// In en, this message translates to:

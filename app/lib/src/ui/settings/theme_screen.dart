@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart' hide Chip;
 
 import '../../../l10n/app_localizations.dart';
@@ -74,7 +75,9 @@ class ThemeScreen extends StatelessWidget {
             hasRows: true,
             child: ModuleSwitch(
               title: texts.iconFollowsTheme,
-              text: texts.iconFollowsThemeAndroid,
+              text: kIsWeb
+                  ? texts.iconFollowsThemeWeb
+                  : texts.iconFollowsThemeAndroid,
               value: theme.value.isIconFollowing,
               onChanged: (isOn) {
                 theme.followWithIcon(isOn);

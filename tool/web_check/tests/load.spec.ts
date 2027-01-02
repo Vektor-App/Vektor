@@ -13,11 +13,14 @@ const type = async (page: Page, label: string, text: string) => {
   await expect(field).toHaveValue(text);
 };
 
-const signIn = async (page: Page) => {
-  // Flutter draws on a canvas and builds the DOM text only for this button.
-  await page
+/** Flutter draws on a canvas and builds the DOM text only for this button. */
+const enableText = (page: Page) =>
+  page
     .getByRole('button', { name: 'Enable accessibility' })
     .dispatchEvent('click');
+
+const signIn = async (page: Page) => {
+  await enableText(page);
   await expect(page.getByLabel('Server address')).toHaveCount(0);
   const button = page.getByRole('button', { name: 'Sign in' });
 
@@ -62,6 +65,49 @@ test('without lasting storage the password is not sent', async ({ page }) => {
   ).toBeVisible();
   expect(sent).toEqual([]);
 });
+
+const tabIcons = {
+  warmRoad: '/favicon.png',
+  sea: '/favicon-sea.png',
+  forest: '/favicon-forest.png',
+  graphite: '/favicon-graphite.png',
+};
+
+// S-34d, AC-210.
+for (const [palette, icon] of Object.entries(tabIcons)) {
+  test(`S-34d: ${icon} is a PNG`, async ({ request }) => {
+    const response = await request.get(icon);
+
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toBe('image/png');
+  });
+
+  for (const isFollowing of [true, false]) {
+    const expected = isFollowing ? icon : tabIcons.warmRoad;
+
+    test(`S-34d: ${palette}, switch ${isFollowing}: ${expected}`, async ({
+      page,
+    }) => {
+      // As `shared_preferences` saves them: the key as it is, the value as JSON.
+      await page.addInitScript(
+        ([palette, isFollowing]) => {
+          localStorage.setItem('palette', JSON.stringify(palette));
+          localStorage.setItem('iconFollowsTheme', JSON.stringify(isFollowing));
+        },
+        [palette, isFollowing] as const,
+      );
+      await page.goto('/');
+      await enableText(page);
+      // The icon is set before the first screen.
+      await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+
+      await expect(page.locator('link[rel=icon]')).toHaveAttribute(
+        'href',
+        expected,
+      );
+    });
+  }
+}
 
 test.describe('self-test', () => {
   const sources = ['page', 'dedicated', 'shared', 'service'];

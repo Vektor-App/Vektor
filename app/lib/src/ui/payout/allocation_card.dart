@@ -5,6 +5,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../control.dart';
 import '../day_text.dart';
 import '../feed/can_spend.dart';
@@ -153,6 +154,20 @@ class _AllocationCardState extends State<AllocationCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 2,
         children: [
+          if (onEdit != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppCard.rowPadding,
+              ),
+              child: AtMost.of(
+                Text(
+                  texts.payoutEditHint,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
           if (deductions.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(
@@ -277,6 +292,9 @@ class _Line extends StatelessWidget {
   final TextStyle style;
   final IconData? icon;
 
+  /// Of the amount.
+  static const _sides = 14.0;
+
   @override
   Widget build(BuildContext context) {
     final ThemeData(:colorScheme, :scaffoldBackgroundColor) = Theme.of(context);
@@ -284,61 +302,74 @@ class _Line extends StatelessWidget {
     final offer = this.offer;
     final bold = style.copyWith(fontWeight: FontWeight.w700);
 
+    final name = WholeWords(label, style: style);
+    final shown = moneyText(context, offer ?? amount);
+    final old = offer == null ? null : moneyText(context, amount);
+    final border = offer == null
+        ? BorderSide.none
+        : BorderSide(color: sunDeep, width: 2);
+    final amounts = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpace.inline,
+      children: [
+        if (old != null)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              old,
+              style: style.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                decoration: TextDecoration.lineThrough,
+              ),
+            ),
+          ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: _sides, vertical: 8),
+          decoration: ShapeDecoration(
+            color: offer == null ? scaffoldBackgroundColor : sunSoft,
+            shape: StadiumBorder(side: border),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              shown,
+              semanticsLabel: offer == null
+                  ? null
+                  : AppLocalizations.of(context).payoutOffered(shown),
+              style: offer == null ? bold : bold.copyWith(color: warn),
+            ),
+          ),
+        ),
+      ],
+    );
+    // The renderer rounds, so a pixel is left.
+    final least =
+        _widthsOf(context, label, style).word +
+        AppSpace.inline +
+        (old == null
+            ? 0
+            : _widthsOf(context, old, style).all + AppSpace.inline) +
+        _widthsOf(context, shown, bold).all +
+        2 * (_sides + border.width) +
+        1;
+
     return Row(
       spacing: AppSpace.inline,
       children: [
         Expanded(
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpace.inline,
-            children: [
-              WholeWords(label, style: style),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: AppSpace.inline,
-                children: [
-                  if (offer != null)
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        moneyText(context, amount),
-                        style: style.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          decoration: TextDecoration.lineThrough,
-                        ),
-                      ),
-                    ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    decoration: ShapeDecoration(
-                      color: offer == null ? scaffoldBackgroundColor : sunSoft,
-                      shape: StadiumBorder(
-                        side: offer == null
-                            ? BorderSide.none
-                            : BorderSide(color: sunDeep, width: 2),
-                      ),
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        moneyText(context, offer ?? amount),
-                        semanticsLabel: offer == null
-                            ? null
-                            : AppLocalizations.of(context)
-                                  .payoutOffered(moneyText(context, offer)),
-                        style: offer == null
-                            ? bold
-                            : bold.copyWith(color: warn),
-                      ),
-                    ),
+          child: LayoutBuilder(
+            builder: (context, constraints) => constraints.maxWidth < least
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [name, amounts],
+                  )
+                : Row(
+                    spacing: AppSpace.inline,
+                    children: [
+                      Expanded(child: name),
+                      amounts,
+                    ],
                   ),
-                ],
-              ),
-            ],
           ),
         ),
         if (icon case final icon?)
@@ -346,4 +377,26 @@ class _Line extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Of the longest word and of the whole [text] on one line, as [Text] draws it.
+({double word, double all}) _widthsOf(
+  BuildContext context,
+  String text,
+  TextStyle style,
+) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: MediaQuery.boldTextOf(context)
+          ? style.copyWith(fontWeight: FontWeight.bold)
+          : style,
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  final widths = (word: painter.minIntrinsicWidth, all: painter.width);
+  painter.dispose();
+
+  return widths;
 }

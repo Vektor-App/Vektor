@@ -500,14 +500,34 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Every line of the script is a shell of its own. The emulator is gone after
+      # it, so the log of the device is taken there; it has to hold the whole run.
       - name: Android e2e
+        id: e2e
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          script: tool/with_server.sh tool/e2e_android.sh integration_test/android
+          script: |
+            adb logcat -G 16M || true
+            tool/with_server.sh tool/e2e_android.sh integration_test/android || { code=$?; timeout 60 adb logcat -d > app/build/logcat.txt; exit $code; }
+
+      # Patrol counts only the tests in Dart and hides what Gradle says, also about
+      # the tests in Kotlin. The log of the daemon has the output of Gradle, and of
+      # the environment only the names.
+      - name: Why the Android tests have failed
+        if: failure() && steps.e2e.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-failures
+          path: |
+            app/build/app/reports/androidTests
+            app/build/app/outputs/androidTest-results
+            app/build/logcat.txt
+            ~/.gradle/daemon/*/daemon-*.out.log
+          retention-days: 7
 
   audit:
     if: ${{ !inputs.update_goldens }}

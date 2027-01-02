@@ -9,12 +9,17 @@ import '../debts/debts_support.dart';
 
 /// Today is Dec 24, 2026.
 extension PairsHarness on AppHarness {
-  void turnOnPairs() =>
-      server.settings['modules'] = [Module.sharedExpenses.name];
+  void turnOnPairs() => server.settings['modules'] = {
+    ...server.settings['modules']! as List,
+    Module.sharedExpenses.name,
+  }.toList();
 
   /// As another device does it.
   void turnOffPairs() => server
-    ..settings['modules'] = <String>[]
+    ..settings['modules'] = [
+      for (final module in server.settings['modules']! as List)
+        if (module != Module.sharedExpenses.name) module,
+    ]
     ..change();
 
   Future<void> openPairs({

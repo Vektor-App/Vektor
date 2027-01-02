@@ -3,6 +3,7 @@ import 'package:vektor_core/vektor_core.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../local/account.dart';
+import '../../local/pair.dart';
 import '../../local/review_item.dart';
 import '../../local/settings.dart';
 import '../../local/time_zone.dart';
@@ -368,7 +369,7 @@ class _EntryScreenState extends State<EntryScreen> {
               )
             : RecordFormScreen(
                 data: data,
-                currency: currency,
+                currency: amount.currency,
                 timeZone: timeZone,
                 isSettlement: record == _Record.settlement,
                 entry: entry,
@@ -389,9 +390,10 @@ class _EntryScreenState extends State<EntryScreen> {
       builder: (context, pairs) => _buildEntry(
         context,
         settings.data,
-        hasPairs: (pairs.data ?? const []).any(
-          (pair) => pair.status == PairStatus.active,
-        ),
+        ledgers: {
+          for (final pair in pairs.data ?? const <Pair>[])
+            if (pair.status == PairStatus.active) pair.currency,
+        },
       ),
     ),
   );
@@ -399,8 +401,8 @@ class _EntryScreenState extends State<EntryScreen> {
   Widget _buildEntry(
     BuildContext context,
     Settings? settings, {
-    // Somebody to share with.
-    required bool hasPairs,
+    // The currencies of those that something can be recorded in.
+    required Set<Currency> ledgers,
   }) {
     final texts = AppLocalizations.of(context);
     final EntryScreen(:data, :timeZone, :spend, :purchase) = widget;
@@ -417,6 +419,8 @@ class _EntryScreenState extends State<EntryScreen> {
         final currency = settings?.currencyOf(account) ?? widget.currency;
         final showsCode = settings?.showsCode(currency, null) ?? false;
         final goneText = accountGoneText(texts, settings, currency);
+        // Somebody to share with.
+        final hasPairs = ledgers.contains(currency);
         final now = shown.now;
         final moment = _moment ?? now;
         final isFuture = moment.isAfter(now);
@@ -447,12 +451,9 @@ class _EntryScreenState extends State<EntryScreen> {
         final isLarge = _kind == _EntryKind.expense && _isLarge;
         // What replaces a notification is one transaction, without a record.
         final canBeRecord =
-            !isTransfer &&
-            purchase == null &&
-            widget.instead == null &&
-            account.isPrimary;
+            !isTransfer && purchase == null && widget.instead == null;
         final records = [
-          if (canBeRecord && hasDebts) _Record.debt,
+          if (canBeRecord && hasDebts && account.isPrimary) _Record.debt,
           if (canBeRecord && hasShared && hasPairs) ...[
             if (_kind == _EntryKind.expense) _Record.expense,
             _Record.settlement,
@@ -677,8 +678,14 @@ class _EntryScreenState extends State<EntryScreen> {
                         accounts: shown.accounts,
                         value: account,
                         error: isGone ? goneText : null,
-                        onChanged: (account) =>
-                            setState(() => _account = account),
+                        onChanged: (account) => setState(() {
+                          // The debts and the ledgers of one currency are not
+                          // those of the other one.
+                          if (account.isPrimary != _account.isPrimary) {
+                            _record = null;
+                          }
+                          _account = account;
+                        }),
                       ),
                       if (to != null)
                         AccountField(

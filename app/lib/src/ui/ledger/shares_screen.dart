@@ -27,16 +27,12 @@ import 'shares_field.dart';
 class SharesScreen extends StatefulWidget {
   const SharesScreen({
     required this.data,
-    required this.currency,
     required this.timeZone,
     required this.pair,
     super.key,
   });
 
   final UserData data;
-
-  /// The primary one.
-  final Currency currency;
 
   /// Of the user.
   final String timeZone;
@@ -62,15 +58,11 @@ class _SharesScreenState extends State<SharesScreen> {
   }
 
   Future<void> _handleBreak() async {
-    final SharesScreen(:data, :currency, :timeZone, :pair) = widget;
+    final SharesScreen(:data, :timeZone, :pair) = widget;
     final isBroken = await Navigator.of(context).push(
       MaterialPageRoute<bool>(
-        builder: (_) => BreakLinkScreen(
-          data: data,
-          currency: currency,
-          timeZone: timeZone,
-          pairId: pair.id,
-        ),
+        builder: (_) =>
+            BreakLinkScreen(data: data, timeZone: timeZone, pairId: pair.id),
       ),
     );
 
@@ -93,12 +85,13 @@ class _SharesScreenState extends State<SharesScreen> {
       }
 
       final LedgerData(:shown, :isOn) = ledger;
-      final SharesScreen(:data, :currency) = widget;
+      final data = widget.data;
       final pair = ledger.pair(widget.pair.id) ?? widget.pair;
+      final off = ledger.offFor(pair.currency);
       final name = partnerText(texts, pair);
       final isOffline = shown.offlineSince != null;
       final isActive = pair.status == PairStatus.active;
-      final shares = _draft.read(currency);
+      final shares = _draft.read(pair.currency);
       final isChanged =
           shares == null ||
           jsonEncode(shares.toJson()) !=
@@ -119,8 +112,10 @@ class _SharesScreenState extends State<SharesScreen> {
         command: missing == null
             ? (id) => SetDefaultShares(id, pairId: pair.id, shares: shares!)
             : null,
-        missing: isOn ? missing : texts.moduleOff(texts.sharedExpenses),
-        moduleOff: isOn ? null : [PairsOffBlock(data: data)],
+        missing: off == null ? missing : ledgerOffText(texts, off),
+        moduleOff: off == null
+            ? null
+            : [PairsOffBlock(data: data, module: off)],
         header: (_) => BackHeader(
           title: texts.ledgerSharesAndLink,
           subtitle: isOn ? ledgerWithText(texts, pair) : null,
@@ -162,7 +157,7 @@ class _SharesScreenState extends State<SharesScreen> {
                 SharesField(
                   draft: _draft,
                   name: name,
-                  currency: currency,
+                  currency: pair.currency,
                   label: texts.ledgerUsualShares,
                   // Amounts are of one expense only.
                   kinds: const [SharesKind.equal, SharesKind.percent],

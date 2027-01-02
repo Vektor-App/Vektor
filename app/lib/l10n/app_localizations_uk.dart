@@ -7652,7 +7652,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get secondCurrencyRefused =>
-      'У другій валюті вже є рахунок, тому вона залишається такою, як була.';
+      'У другій валюті є рахунок або спільний облік, тому вона залишається такою, як була.';
 
   @override
   String get secondCurrencyLocked => 'Її не змінити: у ній уже є рахунок.';
@@ -7662,7 +7662,12 @@ class AppLocalizationsUk extends AppLocalizations {
       'Рахунки в ній ведуться окремо й не перераховуються. Після першого рахунку в ній її не змінити.';
 
   @override
-  String get secondCurrencyFixed => 'у ній уже є рахунок';
+  String get secondCurrencyFixed => 'У цій валюті є рахунок';
+
+  @override
+  String secondCurrencyLedger(String login) {
+    return 'У цій валюті облік із $login. Щоб змінити її, розірвіть зв’язок.';
+  }
 
   @override
   String get secondThreshold => 'Велика витрата в другій валюті';
@@ -7939,7 +7944,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get pairsInviteHint =>
-      'На тому самому сервері, з тією самою основною валютою. Великі й малі літери в логіні розрізняються. Щоб відповісти, інша людина має ввімкнути «Спільні витрати» у своїх налаштуваннях.';
+      'На тому самому сервері. Великі й малі літери в логіні розрізняються. Щоб відповісти, інша людина має ввімкнути «Спільні витрати» у своїх налаштуваннях.';
 
   @override
   String get pairsInviteSend => 'Надіслати запрошення';
@@ -7964,8 +7969,37 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get pairsOtherCurrency =>
-      'Вести спільні витрати можна лише з людиною, у якої та сама основна валюта';
+  String pairsOtherCurrency(String currency) {
+    return 'У цієї людини немає $currency в застосунку. Попросіть додати цю валюту.';
+  }
+
+  @override
+  String pairsOtherCurrencyChoice(String currency) {
+    return 'У цієї людини немає $currency в застосунку. Виберіть іншу валюту або попросіть додати цю.';
+  }
+
+  @override
+  String pairsOwnCurrency(String currency, String login) {
+    return 'У вас немає $currency, а це валюта спільного обліку з $login';
+  }
+
+  @override
+  String get pairsCurrency => 'Валюта обліку';
+
+  @override
+  String pairsLedgerIn(String currency) {
+    return 'Облік буде в $currency';
+  }
+
+  @override
+  String get pairsCurrencyFinal => 'Потім її не змінити.';
+
+  @override
+  String get pairsSecond =>
+      'Це ваша друга валюта: цей облік не входитиме в повсякденні витрати, прогноз і «можна витратити».';
+
+  @override
+  String get pairsAcceptOff => 'Щоб прийняти, увімкніть модуль «Друга валюта»';
 
   @override
   String pairsInviterCurrency(String login) {
@@ -8053,7 +8087,21 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get pairsOtherCurrencyText =>
-      'Відхиліть запрошення. Основну валюту можна змінити, лише поки в застосунку ще нічого немає.';
+      'Додайте її другою валютою в налаштуваннях або відхиліть запрошення.';
+
+  @override
+  String pairsAgainGone(String currency) {
+    return 'У вас більше немає $currency в застосунку.';
+  }
+
+  @override
+  String get pairsInviteOther =>
+      'Щоб запросити в іншій валюті, натисніть «Запросити» внизу.';
+
+  @override
+  String pairsSecondFixed(String currency) {
+    return 'Ваша друга валюта $currency, і її не змінити: у ній є рахунок або спільний облік. Запрошення можна відхилити.';
+  }
 
   @override
   String pairsSentWaiting(String day) {
@@ -8096,6 +8144,14 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get ledgerNotInCanSpend => 'Не входить у «можна витратити»';
+
+  @override
+  String get ledgerSecond =>
+      'Не входить у повсякденні витрати, прогноз і «можна витратити».';
+
+  @override
+  String get ledgerHidden =>
+      'Цей облік у другій валюті: увімкніть модуль, щоб побачити його';
 
   @override
   String get ledgerBalance => 'Баланс';

@@ -9,7 +9,7 @@ void main() {
     'status': 'invited',
     'is_inviter': false,
     'invited_at': '2026-12-20T09:00:00.000Z',
-    'currency': null,
+    'currency': 'EUR',
     'default_shares': {'type': 'equal'},
   };
   Pair read(PairStatus status, {required bool isInviter}) =>
@@ -19,6 +19,7 @@ void main() {
     final pair = readPair(row);
 
     expect(pair.partner, 'sam');
+    expect(pair.currency.code, 'EUR');
     expect(pair.invitedAt, DateTime.utc(2026, 12, 20, 9));
     expect(readPair({...row, 'partner': null}).partner, isNull);
     expect(pair.defaultShares, isA<EqualShares>());
@@ -59,6 +60,8 @@ void main() {
       {'is_inviter': null},
       {'invited_at': null},
       {'invited_at': 'yesterday'},
+      {'currency': null},
+      {'currency': 'XYZ'},
     ]) {
       expect(() => readPair({...row, ...change}), throwsFormatException);
     }

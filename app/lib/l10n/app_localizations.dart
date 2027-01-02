@@ -12260,7 +12260,7 @@ abstract class AppLocalizations {
   /// No description provided for @secondCurrencyRefused.
   ///
   /// In en, this message translates to:
-  /// **'There is already an account in the second currency, so it stays as it was.'**
+  /// **'An account or an active shared ledger is in the second currency, so it stays as it was.'**
   String get secondCurrencyRefused;
 
   /// No description provided for @secondCurrencyLocked.
@@ -12278,8 +12278,14 @@ abstract class AppLocalizations {
   /// No description provided for @secondCurrencyFixed.
   ///
   /// In en, this message translates to:
-  /// **'there is already an account in it'**
+  /// **'An account is in this currency'**
   String get secondCurrencyFixed;
+
+  /// No description provided for @secondCurrencyLedger.
+  ///
+  /// In en, this message translates to:
+  /// **'The ledger with {login} is in this currency. Break the link to change it.'**
+  String secondCurrencyLedger(String login);
 
   /// No description provided for @secondThreshold.
   ///
@@ -12752,7 +12758,7 @@ abstract class AppLocalizations {
   /// No description provided for @pairsInviteHint.
   ///
   /// In en, this message translates to:
-  /// **'On the same server, with the same main currency. Capital and small letters in the login are different. To answer, the other person turns on “Shared expenses” in the settings.'**
+  /// **'On the same server. Capital and small letters in the login are different. To answer, the other person turns on “Shared expenses” in the settings.'**
   String get pairsInviteHint;
 
   /// No description provided for @pairsInviteSend.
@@ -12794,8 +12800,50 @@ abstract class AppLocalizations {
   /// No description provided for @pairsOtherCurrency.
   ///
   /// In en, this message translates to:
-  /// **'You can only link with a person whose main currency is the same as yours'**
-  String get pairsOtherCurrency;
+  /// **'This person does not have {currency} in the app. Ask them to add it.'**
+  String pairsOtherCurrency(String currency);
+
+  /// No description provided for @pairsOtherCurrencyChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'This person does not have {currency} in the app. Choose another currency, or ask them to add it.'**
+  String pairsOtherCurrencyChoice(String currency);
+
+  /// No description provided for @pairsOwnCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have {currency}, the currency of this ledger with {login}'**
+  String pairsOwnCurrency(String currency, String login);
+
+  /// No description provided for @pairsCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency of the ledger'**
+  String get pairsCurrency;
+
+  /// No description provided for @pairsLedgerIn.
+  ///
+  /// In en, this message translates to:
+  /// **'The ledger will be in {currency}'**
+  String pairsLedgerIn(String currency);
+
+  /// No description provided for @pairsCurrencyFinal.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be changed later.'**
+  String get pairsCurrencyFinal;
+
+  /// No description provided for @pairsSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'It is your second currency: this ledger will not be part of your everyday spending, the forecast or “can spend”.'**
+  String get pairsSecond;
+
+  /// No description provided for @pairsAcceptOff.
+  ///
+  /// In en, this message translates to:
+  /// **'To accept, turn on the module “Second currency”'**
+  String get pairsAcceptOff;
 
   /// No description provided for @pairsInviterCurrency.
   ///
@@ -12908,8 +12956,26 @@ abstract class AppLocalizations {
   /// No description provided for @pairsOtherCurrencyText.
   ///
   /// In en, this message translates to:
-  /// **'Decline the invitation. The main currency can be changed only while there is nothing in the app yet.'**
+  /// **'Add it as the second currency in the settings, or decline the invitation.'**
   String get pairsOtherCurrencyText;
+
+  /// No description provided for @pairsAgainGone.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have {currency} in the app any more.'**
+  String pairsAgainGone(String currency);
+
+  /// No description provided for @pairsInviteOther.
+  ///
+  /// In en, this message translates to:
+  /// **'To invite in another currency, press “Invite” below.'**
+  String get pairsInviteOther;
+
+  /// No description provided for @pairsSecondFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your second currency is {currency}, and it cannot be changed: an account or a shared ledger is in it. You can decline the invitation.'**
+  String pairsSecondFixed(String currency);
 
   /// No description provided for @pairsSentWaiting.
   ///
@@ -12964,6 +13030,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not part of “can spend”'**
   String get ledgerNotInCanSpend;
+
+  /// No description provided for @ledgerSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'Not part of your everyday spending, the forecast or “can spend”.'**
+  String get ledgerSecond;
+
+  /// No description provided for @ledgerHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'This ledger is in your second currency: turn the module on to see it'**
+  String get ledgerHidden;
 
   /// No description provided for @ledgerBalance.
   ///

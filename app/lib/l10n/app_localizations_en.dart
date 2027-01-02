@@ -7631,7 +7631,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get secondCurrencyRefused =>
-      'There is already an account in the second currency, so it stays as it was.';
+      'An account or an active shared ledger is in the second currency, so it stays as it was.';
 
   @override
   String get secondCurrencyLocked =>
@@ -7642,7 +7642,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Its accounts are kept apart and never converted. It cannot be changed after the first account in it.';
 
   @override
-  String get secondCurrencyFixed => 'there is already an account in it';
+  String get secondCurrencyFixed => 'An account is in this currency';
+
+  @override
+  String secondCurrencyLedger(String login) {
+    return 'The ledger with $login is in this currency. Break the link to change it.';
+  }
 
   @override
   String get secondThreshold => 'Large in the second currency';
@@ -7919,7 +7924,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pairsInviteHint =>
-      'On the same server, with the same main currency. Capital and small letters in the login are different. To answer, the other person turns on “Shared expenses” in the settings.';
+      'On the same server. Capital and small letters in the login are different. To answer, the other person turns on “Shared expenses” in the settings.';
 
   @override
   String get pairsInviteSend => 'Send the invitation';
@@ -7944,8 +7949,38 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pairsOtherCurrency =>
-      'You can only link with a person whose main currency is the same as yours';
+  String pairsOtherCurrency(String currency) {
+    return 'This person does not have $currency in the app. Ask them to add it.';
+  }
+
+  @override
+  String pairsOtherCurrencyChoice(String currency) {
+    return 'This person does not have $currency in the app. Choose another currency, or ask them to add it.';
+  }
+
+  @override
+  String pairsOwnCurrency(String currency, String login) {
+    return 'You do not have $currency, the currency of this ledger with $login';
+  }
+
+  @override
+  String get pairsCurrency => 'Currency of the ledger';
+
+  @override
+  String pairsLedgerIn(String currency) {
+    return 'The ledger will be in $currency';
+  }
+
+  @override
+  String get pairsCurrencyFinal => 'It cannot be changed later.';
+
+  @override
+  String get pairsSecond =>
+      'It is your second currency: this ledger will not be part of your everyday spending, the forecast or “can spend”.';
+
+  @override
+  String get pairsAcceptOff =>
+      'To accept, turn on the module “Second currency”';
 
   @override
   String pairsInviterCurrency(String login) {
@@ -8030,7 +8065,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pairsOtherCurrencyText =>
-      'Decline the invitation. The main currency can be changed only while there is nothing in the app yet.';
+      'Add it as the second currency in the settings, or decline the invitation.';
+
+  @override
+  String pairsAgainGone(String currency) {
+    return 'You do not have $currency in the app any more.';
+  }
+
+  @override
+  String get pairsInviteOther =>
+      'To invite in another currency, press “Invite” below.';
+
+  @override
+  String pairsSecondFixed(String currency) {
+    return 'Your second currency is $currency, and it cannot be changed: an account or a shared ledger is in it. You can decline the invitation.';
+  }
 
   @override
   String pairsSentWaiting(String day) {
@@ -8071,6 +8120,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ledgerNotInCanSpend => 'Not part of “can spend”';
+
+  @override
+  String get ledgerSecond =>
+      'Not part of your everyday spending, the forecast or “can spend”.';
+
+  @override
+  String get ledgerHidden =>
+      'This ledger is in your second currency: turn the module on to see it';
 
   @override
   String get ledgerBalance => 'Balance';

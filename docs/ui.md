@@ -370,6 +370,8 @@ Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), las
 - `UC-16_Import_preview` (no mock-up): a yellow block says what a template can read wrongly without a word: every amount is an income, the table has a column with a status, several statements are in the file, or its dates have no year. A date of another year has the year.
 - `UC-16_Import_already`: the same when another device has imported the file after the preview.
 - `UC-16_Import_done`: leads to the review by its kinds, and to the feed. "Lines not read" opens them again, as "Not read and not imported". When the answer to an import was lost, "back" asks first, and the import can be sent again: it is recorded once.
+- Invitations (`UC-22_Pairs_*`): an invitation that waits or was declined says "The ledger will be in CZK" too. When the user no longer has that currency, there is no "Invite again", and a line says why.
+- Ledgers (`UC-23_*`): for a user with two currencies the code stands in the ledgers of both; a ledger in a currency that the user no longer has always shows it.
 
 ## Known gaps
 

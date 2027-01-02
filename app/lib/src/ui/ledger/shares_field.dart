@@ -121,6 +121,7 @@ class SharesField extends StatelessWidget {
     this.kinds = SharesKind.values,
     this.amount,
     this.payer = Payer.me,
+    this.showsCode = false,
     super.key,
   });
 
@@ -138,6 +139,9 @@ class SharesField extends StatelessWidget {
   /// Of the expense. Null: there is none, or it is not typed yet.
   final Money? amount;
   final Payer payer;
+
+  /// Of the [currency], see `LedgerData.showsCode`.
+  final bool showsCode;
 
   @override
   Widget build(BuildContext context) {
@@ -200,7 +204,7 @@ class SharesField extends StatelessWidget {
             (name, draft.partner),
           ])
             AmountField(
-              label: label,
+              label: showsCode ? currencyLabel(label, currency) : label,
               controller: controller,
               currency: currency,
               textInputAction: TextInputAction.next,

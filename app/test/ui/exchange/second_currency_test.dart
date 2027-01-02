@@ -430,10 +430,7 @@ void main() {
       app.addMoney();
       await app.openFeedTab();
       await openSettings(app);
-      expect(
-        find.textContaining('there is already an account in it'),
-        findsWidgets,
-      );
+      expect(find.text('An account is in this currency'), findsWidgets);
     });
   });
 }

@@ -5367,10 +5367,18 @@
   "setupModulesText": "You can also turn it on later in settings.",
   "secondCurrency": "Second currency",
   "secondCurrencyMissing": "Choose the second currency.",
-  "secondCurrencyRefused": "There is already an account in the second currency, so it stays as it was.",
+  "secondCurrencyRefused": "An account or an active shared ledger is in the second currency, so it stays as it was.",
   "secondCurrencyLocked": "It cannot be changed: there is already an account in it.",
   "secondCurrencyHint": "Its accounts are kept apart and never converted. It cannot be changed after the first account in it.",
-  "secondCurrencyFixed": "there is already an account in it",
+  "secondCurrencyFixed": "An account is in this currency",
+  "secondCurrencyLedger": "The ledger with {login} is in this currency. Break the link to change it.",
+  "@secondCurrencyLedger": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
   "secondThreshold": "Large in the second currency",
   "modulesSecondCurrencyText": "Separate accounts and exchange",
   "moduleOffRefusal": "This module is off",
@@ -5508,7 +5516,7 @@
   "pairsEmptyText": "Both of you use the app on the same server. Only the shared ledger is visible to the other.",
   "pairsInvite": "Invite",
   "pairsInviteLogin": "Login of the other person",
-  "pairsInviteHint": "On the same server, with the same main currency. Capital and small letters in the login are different. To answer, the other person turns on “Shared expenses” in the settings.",
+  "pairsInviteHint": "On the same server. Capital and small letters in the login are different. To answer, the other person turns on “Shared expenses” in the settings.",
   "pairsInviteSend": "Send the invitation",
   "pairsInviteSent": "The invitation is sent",
   "pairsUserNotFound": "User not found",
@@ -5529,7 +5537,45 @@
       }
     }
   },
-  "pairsOtherCurrency": "You can only link with a person whose main currency is the same as yours",
+  "pairsOtherCurrency": "This person does not have {currency} in the app. Ask them to add it.",
+  "@pairsOtherCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "pairsOtherCurrencyChoice": "This person does not have {currency} in the app. Choose another currency, or ask them to add it.",
+  "@pairsOtherCurrencyChoice": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "pairsOwnCurrency": "You do not have {currency}, the currency of this ledger with {login}",
+  "@pairsOwnCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "pairsCurrency": "Currency of the ledger",
+  "pairsLedgerIn": "The ledger will be in {currency}",
+  "@pairsLedgerIn": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "pairsCurrencyFinal": "It cannot be changed later.",
+  "pairsSecond": "It is your second currency: this ledger will not be part of your everyday spending, the forecast or “can spend”.",
+  "pairsAcceptOff": "To accept, turn on the module “Second currency”",
   "pairsInviterCurrency": "{login} cannot keep the ledger in this currency any more. You can decline the invitation.",
   "@pairsInviterCurrency": {
     "placeholders": {
@@ -5590,7 +5636,24 @@
       }
     }
   },
-  "pairsOtherCurrencyText": "Decline the invitation. The main currency can be changed only while there is nothing in the app yet.",
+  "pairsOtherCurrencyText": "Add it as the second currency in the settings, or decline the invitation.",
+  "pairsAgainGone": "You do not have {currency} in the app any more.",
+  "@pairsAgainGone": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "pairsInviteOther": "To invite in another currency, press “Invite” below.",
+  "pairsSecondFixed": "Your second currency is {currency}, and it cannot be changed: an account or a shared ledger is in it. You can decline the invitation.",
+  "@pairsSecondFixed": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
   "pairsSentWaiting": "waiting for an answer, sent on {day}",
   "@pairsSentWaiting": {
     "placeholders": {
@@ -5621,6 +5684,8 @@
   },
   "ledgerText": "Shared ledger",
   "ledgerNotInCanSpend": "Not part of “can spend”",
+  "ledgerSecond": "Not part of your everyday spending, the forecast or “can spend”.",
+  "ledgerHidden": "This ledger is in your second currency: turn the module on to see it",
   "ledgerBalance": "Balance",
   "ledgerEmpty": "No shared expenses yet",
   "ledgerEmptyText": "Record the first one: both of you will see it.",

@@ -137,14 +137,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       threshold: final second,
                     )) ...[
                       StreamBuilder(
-                        stream: data.hasSecondAccounts,
+                        stream: data.secondCurrencyUse,
                         builder: (context, snapshot) => Entry(
                           title: texts.secondCurrency,
-                          text: snapshot.data == true
-                              ? texts.secondCurrencyFixed
-                              : null,
+                          text: switch (snapshot.data) {
+                            (hasAccount: true, pair: _) =>
+                              texts.secondCurrencyFixed,
+                            (hasAccount: _, :final pair?) =>
+                              texts.secondCurrencyLedger(pair.partner!),
+                            _ => null,
+                          },
                           value: currencyName(currency.code),
-                          onTap: snapshot.data == false
+                          onTap:
+                              snapshot.data == (hasAccount: false, pair: null)
                               ? () => open(
                                   CurrencyScreen(
                                     data: data,

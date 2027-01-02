@@ -75,7 +75,7 @@ class RecordFormScreen extends StatefulWidget {
 
   final UserData data;
 
-  /// The primary one.
+  /// Of the ledger.
   final Currency currency;
 
   /// Of the user.
@@ -216,14 +216,19 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
               header: BackHeader(title: _title(texts)),
               children: [AppCard(child: Text(texts.devicesLoading))],
             )
-          : _buildForm(context, _sent ?? live, isOn: live.isOn);
+          : _buildForm(
+              context,
+              _sent ?? live,
+              off: live.offFor(widget.currency),
+            );
     },
   );
 
   Widget _buildForm(
     BuildContext context,
     LedgerData ledger, {
-    required bool isOn,
+    // See `LedgerData.offFor`.
+    required Module? off,
   }) {
     final texts = AppLocalizations.of(context);
     final RecordFormScreen(
@@ -237,16 +242,14 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
     final shown = ledger.shown;
     final today = dayOf(shown.now);
     final isOffline = shown.offlineSince != null;
-    final active = ledger.active;
+    final active = ledger.activeIn(currency);
     final asksPair = subject != null || entry != null;
     if (asksPair && active.length == 1) _pairId ??= active.single.id;
 
     final pair = _pairId == null ? null : ledger.pair(_pairId!);
     final name = pair == null ? null : partnerText(texts, pair);
     final isBroken = _pairId != null && pair?.status != PairStatus.active;
-    final balance = pair == null
-        ? Money(0, currency)
-        : ledger.balanceOf(pair.id, currency);
+    final balance = pair == null ? Money(0, currency) : ledger.balanceOf(pair);
     // What is shown does not change with the data that come later.
     final (value: payer) = _payer ??= (
       value:
@@ -295,7 +298,11 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
 
     final candidates = subject == null
         ? const <SharedRecord>[]
-        : ledger.candidatesFor(subject.transaction, isSettlement: isSettlement);
+        : ledger.candidatesFor(
+            subject.transaction,
+            currency,
+            isSettlement: isSettlement,
+          );
     final fitting = subject == null ? null : _fitting(subject, candidates);
     final hasNear =
         subject != null && candidates.any((one) => _isNear(subject, one));
@@ -320,8 +327,9 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
 
     final accounts = [
       for (final account in shown.accounts)
-        if (account.isPrimary) account,
+        if (ledger.settings.currencyOf(account) == currency) account,
     ];
+    final isSecond = currency != ledger.settings.primaryCurrency;
     final hasAccount =
         subject == null &&
         record == null &&
@@ -441,9 +449,14 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
         : claimOf(savedAmount!, savedPayer, savedShares);
     final settlementNotes = [
       // Without an account the everyday spending changes too.
-      if (!hasAccount || account != null) texts.ledgerSettlementNoteText,
+      if (!hasAccount || account != null || isSecond)
+        texts.ledgerSettlementNoteText,
       if (name != null) texts.ledgerPartnerSeesSettlement(name),
     ];
+    final amountLabel = isSettlement && name != null && payer != null
+        ? payerText(texts, name, payer, isSettlement: true)
+        : texts.entryAmount;
+    final showsCode = ledger.showsCode(currency);
     final expectStatus = subject?.itemId == null
         ? null
         : ExpectedStatus.waiting;
@@ -500,11 +513,11 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
                     accountId: account?.id,
                     expectStatus: expectStatus,
                   ),
-      missing: isOn ? missing : texts.moduleOff(texts.sharedExpenses),
-      moduleOff: isOn ? null : [PairsOffBlock(data: data)],
+      missing: off == null ? missing : ledgerOffText(texts, off),
+      moduleOff: off == null ? null : [PairsOffBlock(data: data, module: off)],
       header: (_) => BackHeader(
         title: _title(texts),
-        subtitle: !isOn
+        subtitle: off != null
             ? null
             : record != null
             ? '${isSettlement ? texts.ledgerSettlement : texts.ledgerExpense}, '
@@ -599,9 +612,9 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
             else
               SunBlock(
                 child: AmountField(
-                  label: isSettlement && name != null && payer != null
-                      ? payerText(texts, name, payer, isSettlement: true)
-                      : texts.entryAmount,
+                  label: showsCode
+                      ? currencyLabel(amountLabel, currency)
+                      : amountLabel,
                   controller: amountField,
                   currency: currency,
                   isLarge: true,
@@ -708,7 +721,9 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
                         accounts: accounts,
                         value: account,
                         error: isAccountGone ? texts.entryAccountGone : null,
-                        noneNote: _noneNote(context, payer!, claim, name: name),
+                        noneNote: isSecond
+                            ? null
+                            : _noneNote(context, payer!, claim, name: name),
                         onChanged: (account) =>
                             setState(() => _account = (account: account)),
                       ),
@@ -717,6 +732,7 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
                         draft: draft,
                         name: name!,
                         currency: currency,
+                        showsCode: showsCode,
                         amount: hasAmount ? amount : null,
                         payer: payer!,
                         onChanged: () => setState(() {

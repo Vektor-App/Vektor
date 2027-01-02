@@ -98,11 +98,28 @@ String sharesText(BuildContext context, ShareSpec shares) {
   };
 }
 
-/// `Sam owes you 64.00`, `Settled` when nobody owes anything.
-String ledgerBalanceText(BuildContext context, String name, Money balance) =>
-    balance.minor == 0
-    ? AppLocalizations.of(context).debtSettled
-    : debtNamedText(context, name, balance);
+/// `Sam owes you 64.00`, `Settled` when nobody owes anything. [showsCode]: see
+/// `LedgerData.showsCode`.
+String ledgerBalanceText(
+  BuildContext context,
+  String name,
+  Money balance, {
+  bool showsCode = false,
+}) {
+  final texts = AppLocalizations.of(context);
+  final amount = Money(balance.minor.abs(), balance.currency);
+
+  return balance.minor == 0
+      ? texts.debtSettled
+      : texts.debtNamedAmount(
+          balance.isNegative
+              ? texts.debtNamedByMe(name)
+              : texts.debtNamedToMe(name),
+          showsCode
+              ? moneyCodeText(context, amount)
+              : moneyText(context, amount),
+        );
+}
 
 /// `+50.00`, what a record has made of the balance.
 String claimText(BuildContext context, Money claim) =>

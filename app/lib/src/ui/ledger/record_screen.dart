@@ -19,6 +19,7 @@ import '../history/transaction_screen.dart';
 import '../history/transaction_text.dart';
 import '../money_text.dart';
 import '../pairs/pair_text.dart';
+import '../pairs/pairs_off_block.dart';
 import '../screen_layout.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -50,28 +51,27 @@ class RecordScreen extends StatelessWidget {
   final String timeZone;
   final String id;
 
-  void _handleEdit(BuildContext context, SharedRecord record) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => RecordFormScreen(
-            data: data,
-            currency: currency,
-            timeZone: timeZone,
-            isSettlement: record.isSettlement,
-            record: record,
-          ),
-        ),
-      );
+  void _handleEdit(
+    BuildContext context,
+    SharedRecord record,
+    Currency currency,
+  ) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => RecordFormScreen(
+        data: data,
+        currency: currency,
+        timeZone: timeZone,
+        isSettlement: record.isSettlement,
+        record: record,
+      ),
+    ),
+  );
 
   Future<void> _handleDelete(BuildContext context, SharedRecord record) async {
     final isDeleted = await Navigator.of(context).push(
       MaterialPageRoute<bool>(
-        builder: (_) => DeleteRecordScreen(
-          data: data,
-          currency: currency,
-          timeZone: timeZone,
-          record: record,
-        ),
+        builder: (_) =>
+            DeleteRecordScreen(data: data, timeZone: timeZone, record: record),
       ),
     );
 
@@ -101,7 +101,15 @@ class RecordScreen extends StatelessWidget {
         );
       }
 
+      if (ledger.offFor(pair.currency) case final off?) {
+        return ScreenLayout(
+          header: BackHeader(title: partnerText(texts, pair)),
+          children: [PairsOffBlock(data: data, module: off)],
+        );
+      }
+
       final shown = ledger.shown;
+      final currency = pair.currency;
       final today = dayOf(shown.now);
       final name = partnerText(texts, pair);
       final isActive = pair.status == PairStatus.active;
@@ -124,7 +132,9 @@ class RecordScreen extends StatelessWidget {
           if (canChange) ...[
             SecondaryButton(
               label: texts.transactionEdit,
-              onPressed: isOffline ? null : () => _handleEdit(context, record),
+              onPressed: isOffline
+                  ? null
+                  : () => _handleEdit(context, record, currency),
             ),
             TextButton(
               onPressed: isOffline
@@ -154,7 +164,8 @@ class RecordScreen extends StatelessWidget {
             record: record,
             name: name,
             currency: currency,
-            balanceAfter: _balanceAfter(ledger, record),
+            showsCode: ledger.showsCode(currency),
+            balanceAfter: _balanceAfter(ledger, record, currency),
           ),
           if (record.shares case final shares?)
             _Shares(
@@ -177,7 +188,7 @@ class RecordScreen extends StatelessWidget {
                   MaterialPageRoute<void>(
                     builder: (_) => TransactionScreen(
                       data: data,
-                      currency: currency,
+                      currency: this.currency,
                       timeZone: timeZone,
                       id: own.id,
                     ),
@@ -221,7 +232,11 @@ class RecordScreen extends StatelessWidget {
   );
 
   /// Of the days up to the [record], as the ledger is now.
-  Money _balanceAfter(LedgerData ledger, SharedRecord record) {
+  Money _balanceAfter(
+    LedgerData ledger,
+    SharedRecord record,
+    Currency currency,
+  ) {
     final records = ledger.recordsOf(record.pairId);
     final index = records.indexWhere((other) => other.id == record.id);
 
@@ -307,12 +322,14 @@ class _Amount extends StatelessWidget {
     required this.record,
     required this.name,
     required this.currency,
+    required this.showsCode,
     required this.balanceAfter,
   });
 
   final SharedRecord record;
   final String name;
   final Currency currency;
+  final bool showsCode;
   final Money balanceAfter;
 
   @override
@@ -322,18 +339,19 @@ class _Amount extends StatelessWidget {
         final texts = AppLocalizations.of(context);
         final textTheme = Theme.of(context).textTheme;
         final claim = claimOfRecord(record, currency);
+        final label = payerText(
+          texts,
+          name,
+          record.payer,
+          isSettlement: record.isSettlement,
+        );
 
         return MergeSemantics(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                payerText(
-                  texts,
-                  name,
-                  record.payer,
-                  isSettlement: record.isSettlement,
-                ),
+                showsCode ? currencyLabel(label, currency) : label,
                 style: textTheme.bodyLarge,
               ),
               MainNumber(

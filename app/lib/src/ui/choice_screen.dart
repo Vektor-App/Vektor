@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import 'app_card.dart';
+import 'card_columns.dart';
 import 'control.dart';
 import 'labeled_field.dart';
 import 'screen_layout.dart';
@@ -68,58 +69,83 @@ class _ChoiceScreenState extends State<ChoiceScreen> {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final found = _found;
+    final blocks = blocksOf(found);
 
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 390),
-            child: CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.screenEdge,
-                    vertical: AppSpace.cardPadding,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: Column(
-                      spacing: AppSpace.betweenCards,
-                      children: [
-                        BackHeader(title: widget.title),
-                        if (widget.hasSearch)
-                          AppCard(
-                            child: LabeledField(
-                              label: texts.search,
-                              controller: _search,
-                              hint: widget.searchHint,
-                              isVerbatim: true,
-                              textInputAction: TextInputAction.done,
-                              onChanged: (_) => setState(() {}),
-                              onSubmitted: _handleSubmit,
-                            ),
-                          ),
-                        if (found.isEmpty) Text(texts.searchNothing),
-                      ],
-                    ),
-                  ),
+        child: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.screenEdge,
+                vertical: AppSpace.cardPadding,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpace.betweenCards,
+                  children: [
+                    BackHeader(title: widget.title),
+                    if (widget.hasSearch)
+                      AppCard(
+                        child: LabeledField(
+                          label: texts.search,
+                          controller: _search,
+                          hint: widget.searchHint,
+                          isVerbatim: true,
+                          textInputAction: TextInputAction.done,
+                          onChanged: (_) => setState(() {}),
+                          onSubmitted: _handleSubmit,
+                        ),
+                      ),
+                    if (found.isEmpty)
+                      AtMost(
+                        width: AtMost.field,
+                        child: Text(
+                          texts.searchNothing,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                  ],
                 ),
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.screenEdge,
-                  ),
-                  sliver: SliverList.builder(
-                    itemCount: found.length,
-                    itemBuilder: (context, index) => ChoiceOption(
-                      label: widget.labelOf(found[index]),
-                      note: widget.noteOf?.call(context, found[index]),
-                      isSelected: found[index] == widget.selected,
-                      onTap: () => Navigator.of(context).pop(found[index]),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.screenEdge,
+              ),
+              sliver: SliverList.separated(
+                itemCount: blocks.length,
+                // In columns the order goes back to the first one here.
+                separatorBuilder: (_, _) => LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = columnsFor(
+                      constraints.maxWidth + 2 * AppSpace.screenEdge,
+                      textScaleOf(context),
+                      found.length,
+                    );
+
+                    return columns == 1
+                        ? const SizedBox.shrink()
+                        : const Divider(height: 2 * AppSpace.betweenFields);
+                  },
+                ),
+                itemBuilder: (context, index) => CardColumns(
+                  spacing: 0,
+                  children: [
+                    for (final value in blocks[index])
+                      ChoiceOption(
+                        key: ValueKey(value),
+                        label: widget.labelOf(value),
+                        note: widget.noteOf?.call(context, value),
+                        isSelected: value == widget.selected,
+                        onTap: () => Navigator.of(context).pop(value),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

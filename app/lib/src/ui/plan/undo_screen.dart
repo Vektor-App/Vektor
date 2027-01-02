@@ -6,6 +6,7 @@ import '../../local/plan_row.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../day_text.dart';
 import '../done_message.dart';
@@ -222,11 +223,13 @@ class _Effect extends StatelessWidget {
               style: textTheme.bodyLarge!,
             )
           else if (only != null)
-            Text(
-              only is Priorities
-                  ? orderText(texts, items, only)
-                  : planDataText(context, only, accounts, today),
-              style: textTheme.bodyLarge,
+            AtMost.of(
+              Text(
+                only is Priorities
+                    ? orderText(texts, items, only)
+                    : planDataText(context, only, accounts, today),
+                style: textTheme.bodyLarge,
+              ),
             ),
           Text(
             text ??

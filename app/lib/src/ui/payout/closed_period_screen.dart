@@ -179,7 +179,12 @@ class ClosedPeriodScreen extends StatelessWidget {
                 children: [
                   if (exchanges != null && exchanges.hasAny(fact.isIn))
                     ExchangesCard(exchanges: exchanges, isIn: fact.isIn),
-                  ButtonNote('${texts.closedFinal} ${texts.closedNote}'),
+                  AtMost(
+                    width: AtMost.line,
+                    child: ButtonNote(
+                      '${texts.closedFinal} ${texts.closedNote}',
+                    ),
+                  ),
                 ],
               ),
             ),

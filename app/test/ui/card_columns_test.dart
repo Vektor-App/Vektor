@@ -66,6 +66,38 @@ void main() {
     });
   });
 
+  group('blocksOf', () {
+    for (final (name, items, blocks) in [
+      ('nothing', <int>[], <List<int>>[]),
+      (
+        'a day closes a block with its hundredth line',
+        [60, 40, 1],
+        [
+          [60, 40],
+          [1],
+        ],
+      ),
+      (
+        'a day is not divided',
+        [99, 300, 100, 5],
+        [
+          [99, 300],
+          [100],
+          [5],
+        ],
+      ),
+    ]) {
+      test(name, () => expect(blocksOf(items, (lines) => lines), blocks));
+    }
+
+    test('lines without days are 100 in a block', () {
+      final blocks = blocksOf(List.generate(250, (index) => index));
+
+      expect([for (final block in blocks) block.length], [100, 100, 50]);
+      expect(blocks.expand((block) => block), List.generate(250, (i) => i));
+    });
+  });
+
   /// In the padding that a screen has at its edges.
   Future<void> show(
     WidgetTester tester,
@@ -106,6 +138,37 @@ void main() {
 
     return [for (final left in lefts) sorted.indexOf(left)];
   }
+
+  testWidgets('the lines of one card have the columns of cards', (
+    tester,
+  ) async {
+    for (final (width, columns) in const [
+      (799.0, 1),
+      (800.0, 2),
+      (1920.0, 4),
+    ]) {
+      await show(tester, [
+        AppCard(
+          child: CardColumns(
+            isInCard: true,
+            children: [for (var i = 0; i < 4; i++) box('$i', 50)],
+          ),
+        ),
+      ], width: width);
+
+      expect(
+        columnsOf(tester, ['0', '1', '2', '3']).toSet(),
+        hasLength(columns),
+      );
+    }
+
+    // As far from each other as from the edges of their own cards.
+    expect(
+      tester.getTopLeft(find.byKey(const Key('1'))).dx,
+      near(tester.getTopRight(find.byKey(const Key('0'))).dx + 2 * 16),
+    );
+    expect(tester.getTopRight(find.byKey(const Key('3'))).dx, near(1920 - 28));
+  });
 
   testWidgets('the columns take the whole width, none is under 366', (
     tester,

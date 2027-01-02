@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/app_localizations.dart';
 import 'card_columns.dart';
 import 'read_whole.dart';
-import 'section.dart';
 import 'theme.dart';
 import 'whole_words.dart';
 
@@ -30,11 +29,6 @@ class ScreenLayout extends StatelessWidget {
     super.key,
   });
 
-  /// From this width there is room for two columns: the second one is at least
-  /// as wide as a phone.
-  static const twoColumnsFrom =
-      2 * Section.width + AppSpace.cardPadding + 2 * AppSpace.screenEdge;
-
   final Widget? header;
 
   /// The result of the last action. Above all columns, so the cards stay in
@@ -57,7 +51,8 @@ class ScreenLayout extends StatelessWidget {
   /// take more than a half of the screen, they scroll by themselves.
   final List<Widget> heldActions;
 
-  /// The second column. Only from [twoColumnsFrom].
+  /// Stays in sight beside all the rest and is read after it, only for the editor
+  /// of a statement template. Only where [columnsFor] gives two columns.
   final List<Widget> side;
 
   /// On a wide window the [actions] stand under the last card.
@@ -180,38 +175,78 @@ class ScreenLayout extends StatelessWidget {
                   ),
                   child: column,
                 )
-              : ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: 3 * Section.width,
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: Section.width,
-                        child: ReadWhole(child: column),
-                      ),
-                      Expanded(
-                        child: ReadWhole(
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: SingleChildScrollView(
-                              primary: false,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpace.screenEdge,
-                                vertical: AppSpace.cardPadding,
-                              ),
-                              child: CardGroup(children: side),
+              : Row(
+                  children: [
+                    Expanded(child: ReadWhole(child: column)),
+                    Expanded(
+                      child: ReadWhole(
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: SingleChildScrollView(
+                            primary: false,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpace.screenEdge,
+                              vertical: AppSpace.cardPadding,
                             ),
+                            child: CardGroup(children: side),
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
         ),
       ),
     );
   }
+}
+
+/// A screen with a long list: its title and the blocks of the list under one
+/// another, see [blocksOf]. Only what is near the window is built.
+class LongScreen extends StatelessWidget {
+  const LongScreen({required this.children, this.end, super.key});
+
+  final List<Widget> children;
+
+  /// Under the list. It is always built: a button in it keeps the focus, and a
+  /// card its state, however long the list becomes.
+  final Widget? end;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: CustomScrollView(
+        primary: true,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.screenEdge,
+              vertical: AppSpace.cardPadding,
+            ),
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                SliverList.separated(
+                  itemCount: children.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpace.betweenCards),
+                  itemBuilder: (_, index) => children[index],
+                ),
+                if (end case final end?)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        top: AppSpace.betweenCards,
+                      ),
+                      child: end,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// The title of a screen that was opened from another one.

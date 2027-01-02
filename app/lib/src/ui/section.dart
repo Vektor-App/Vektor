@@ -13,9 +13,6 @@ class Section extends StatelessWidget {
     super.key,
   });
 
-  /// Of a phone.
-  static const width = 390.0;
-
   final String? title;
   final String? subtitle;
   final List<Widget> children;

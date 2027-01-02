@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart' hide Chip;
 import 'package:vektor_core/vektor_core.dart';
@@ -11,10 +13,8 @@ import '../chip.dart';
 import '../day_text.dart';
 import '../money_text.dart';
 import '../pill.dart';
-import '../read_whole.dart';
 import '../review/review_card.dart';
 import '../screen_layout.dart';
-import '../section.dart';
 import '../sun_block.dart';
 import '../theme.dart';
 import '../tone.dart';
@@ -107,8 +107,8 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
       ],
       ..._doubts(texts),
     ];
-    final lines = result == null || statement.lines.isEmpty
-        ? const <Widget>[]
+    final (lines, :hidden) = result == null || statement.lines.isEmpty
+        ? (const <Widget>[], hidden: 0)
         : _lines(texts, result);
     final rest = [
       if (statement.unparsed.isNotEmpty)
@@ -123,49 +123,40 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
       ],
     ];
 
-    return LayoutBuilder(
-      builder: (context, constraints) =>
-          constraints.maxWidth < ScreenLayout.twoColumnsFrom || lines.isEmpty
-          ? ScreenLayout(
-              header: header,
-              actions: isChecked ? actions : const [],
-              children: [...notes, ...lines, ...rest],
-            )
-          : Scaffold(
-              body: SafeArea(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: 3 * Section.width,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: Section.width,
-                          child: Column(
-                            children: [
-                              Expanded(
-                                child: _Column([header, ...notes, ...rest]),
-                              ),
-                              // Always seen, however long the lists are.
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxHeight: constraints.maxHeight / 2,
-                                ),
-                                child: _Column(actions),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Expanded(child: _Column(lines, isPrimary: true)),
-                      ],
-                    ),
+    return lines.isEmpty || statement.lines.length <= firstLines
+        ? ScreenLayout(
+            header: header,
+            actions: isChecked ? actions : const [],
+            children: [
+              ...notes,
+              CardGroup(children: lines),
+              ...rest,
+            ],
+          )
+        : LongScreen(
+            children: [
+              header,
+              CardColumns(children: notes),
+              ...lines,
+            ],
+            end: CardGroup(
+              children: [
+                if (hidden > 0)
+                  TextButton(
+                    onPressed: () => setState(() => _shownLines += moreLines),
+                    child: Text(texts.statementMore(min(hidden, moreLines))),
+                  ),
+                CardColumns(children: rest),
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.betweenCards),
+                  child: AtMost(
+                    width: AtMost.field,
+                    child: CardGroup(children: actions),
                   ),
                 ),
-              ),
+              ],
             ),
-    );
+          );
   }
 
   /// The sum of the lines that will be recorded for sure. Null when there are
@@ -216,7 +207,11 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
     ];
   }
 
-  List<Widget> _lines(AppLocalizations texts, ImportPreview result) {
+  /// The cards, and how many of the chosen lines are not in them yet.
+  (List<Widget>, {int hidden}) _lines(
+    AppLocalizations texts,
+    ImportPreview result,
+  ) {
     final all = widget.preview.statement.lines;
     final byStatus = <ImportLineStatus, List<_Line>>{};
     for (final (index, (lineNo: _, :status, :isForReview))
@@ -233,10 +228,10 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
     ];
     final chosen = _chosen ?? statuses.first;
     final lines = byStatus[chosen]!;
+    final blocks = blocksOf(lines.take(_shownLines));
     final reviewCount = lines.where((line) => line.isForReview).length;
-    final rest = lines.length - _shownLines;
 
-    return [
+    final cards = [
       Wrap(
         spacing: AppSpace.inline,
         runSpacing: AppSpace.inline,
@@ -249,32 +244,34 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
             ),
         ],
       ),
-      AppCard(
-        child: CardGroup(
-          children: [
-            Text(switch (chosen) {
-              ImportLineStatus.added => texts.statementNewNote(reviewCount),
-              ImportLineStatus.known => texts.statementKnownNote,
-              ImportLineStatus.duplicate => texts.statementSameNote,
-              ImportLineStatus.hold => texts.statementHoldNote,
-            }),
-            for (final (:line, :isForReview) in lines.take(_shownLines))
-              _LineRow(
-                line: line,
-                isForReview: isForReview,
-                today: widget.today,
+      for (final (index, block) in blocks.indexed)
+        AppCard(
+          child: CardGroup(
+            children: [
+              if (index == 0)
+                Text(switch (chosen) {
+                  ImportLineStatus.added => texts.statementNewNote(reviewCount),
+                  ImportLineStatus.known => texts.statementKnownNote,
+                  ImportLineStatus.duplicate => texts.statementSameNote,
+                  ImportLineStatus.hold => texts.statementHoldNote,
+                }),
+              CardColumns(
+                isInCard: true,
+                children: [
+                  for (final (:line, :isForReview) in block)
+                    _LineRow(
+                      line: line,
+                      isForReview: isForReview,
+                      today: widget.today,
+                    ),
+                ],
               ),
-            if (rest > 0)
-              TextButton(
-                onPressed: () => setState(() => _shownLines += moreLines),
-                child: Text(
-                  texts.statementMore(rest < moreLines ? rest : moreLines),
-                ),
-              ),
-          ],
+            ],
+          ),
         ),
-      ),
     ];
+
+    return (cards, hidden: lines.length - _shownLines);
   }
 
   static String _label(
@@ -290,31 +287,6 @@ class _StatementPreviewViewState extends State<StatementPreviewView> {
 }
 
 typedef _Line = ({ImportLine line, bool isForReview});
-
-class _Column extends StatelessWidget {
-  const _Column(this.children, {this.isPrimary = false});
-
-  final List<Widget> children;
-
-  /// The keys of the keyboard scroll this one.
-  final bool isPrimary;
-
-  @override
-  Widget build(BuildContext context) => ReadWhole(
-    child: SingleChildScrollView(
-      primary: isPrimary,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.screenEdge,
-        vertical: AppSpace.cardPadding,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.betweenCards,
-        children: children,
-      ),
-    ),
-  );
-}
 
 class _Summary extends StatelessWidget {
   const _Summary({
@@ -345,16 +317,19 @@ class _Summary extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.betweenCards,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: AppSpace.cardPadding,
-            children: [
-              _Count(
-                count: lines.length,
-                label: texts.statementRead(lines.length),
-              ),
-              _Count(count: unparsed.length, label: texts.statementUnread),
-            ],
+          AtMost(
+            width: AtMost.field,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: AppSpace.cardPadding,
+              children: [
+                _Count(
+                  count: lines.length,
+                  label: texts.statementRead(lines.length),
+                ),
+                _Count(count: unparsed.length, label: texts.statementUnread),
+              ],
+            ),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,

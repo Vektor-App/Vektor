@@ -31,7 +31,11 @@ double textScaleOf(BuildContext context) =>
 /// possible, and the first ones are filled first. There are at least as many
 /// [heights] as [columns].
 @visibleForTesting
-List<int> cutColumns(List<double> heights, int columns) {
+List<int> cutColumns(
+  List<double> heights,
+  int columns, [
+  double spacing = _gap,
+]) {
   var limit = heights.reduce(max);
 
   while (true) {
@@ -40,7 +44,7 @@ List<int> cutColumns(List<double> heights, int columns) {
     var next = double.infinity;
 
     for (var index = 1; index < heights.length; index++) {
-      final together = height + _gap + heights[index];
+      final together = height + spacing + heights[index];
       final isLastChance = heights.length - index == columns - starts.length;
 
       if (together <= limit && !isLastChance) {
@@ -60,6 +64,27 @@ List<int> cutColumns(List<double> heights, int columns) {
   }
 }
 
+/// A long list is not measured as a whole: it is a lazy list of these blocks,
+/// each one [CardColumns]. A block ends with the item with which it has 100 lines
+/// or more, each item is one line by default.
+List<List<T>> blocksOf<T>(Iterable<T> items, [int Function(T item)? linesOf]) {
+  const enough = 100;
+  final blocks = <List<T>>[];
+  var lines = enough;
+
+  for (final item in items) {
+    if (lines >= enough) {
+      blocks.add([]);
+      lines = 0;
+    }
+
+    blocks.last.add(item);
+    lines += linesOf?.call(item) ?? 1;
+  }
+
+  return blocks;
+}
+
 /// The cards of a screen in the order of a phone, in 1 to 4 columns that take
 /// the whole width. A child without a height is not a card. What belongs together
 /// is one child, see [CardGroup].
@@ -68,13 +93,26 @@ List<int> cutColumns(List<double> heights, int columns) {
 /// another size of the letters or other children, and not for a new child while
 /// the user types.
 class CardColumns extends StatelessWidget {
-  const CardColumns({required this.children, this.end, super.key});
+  const CardColumns({
+    required this.children,
+    this.end,
+    this.spacing = _gap,
+    this.isInCard = false,
+    super.key,
+  });
 
   final List<Widget> children;
 
   /// Under the last card, as wide as a button at most. It is not a card: the
   /// columns are divided without it.
   final Widget? end;
+
+  /// Under a child of a column.
+  final double spacing;
+
+  /// The children are lines of one card over the whole width. The columns are
+  /// counted as without it, and their texts are as far apart as those of cards.
+  final bool isInCard;
 
   @override
   Widget build(BuildContext context) => FocusTraversalGroup(
@@ -85,6 +123,8 @@ class CardColumns extends StatelessWidget {
       child: _Columns(
         textScale: textScaleOf(context),
         hasEnd: end != null,
+        spacing: spacing,
+        isInCard: isInCard,
         children: [
           for (final (index, (key, child)) in [
             ...keyed(children),
@@ -239,6 +279,8 @@ class _Columns extends MultiChildRenderObjectWidget {
   const _Columns({
     required this.textScale,
     required this.hasEnd,
+    required this.spacing,
+    required this.isInCard,
     required super.children,
   });
 
@@ -246,10 +288,16 @@ class _Columns extends MultiChildRenderObjectWidget {
 
   /// The last one of the [children] is [CardColumns.end].
   final bool hasEnd;
+  final double spacing;
+  final bool isInCard;
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderColumns(textScale, hasEnd: hasEnd);
+  RenderObject createRenderObject(BuildContext context) => _RenderColumns(
+    textScale,
+    hasEnd: hasEnd,
+    spacing: spacing,
+    isInCard: isInCard,
+  );
 
   @override
   void updateRenderObject(
@@ -257,7 +305,9 @@ class _Columns extends MultiChildRenderObjectWidget {
     covariant RenderObject renderObject,
   ) => (renderObject as _RenderColumns)
     ..textScale = textScale
-    ..hasEnd = hasEnd;
+    ..hasEnd = hasEnd
+    ..spacing = spacing
+    ..isInCard = isInCard;
 }
 
 class _ColumnData extends ContainerBoxParentData<RenderBox> {
@@ -268,7 +318,12 @@ class _RenderColumns extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _ColumnData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _ColumnData> {
-  _RenderColumns(this._textScale, {required this._hasEnd});
+  _RenderColumns(
+    this._textScale, {
+    required this._hasEnd,
+    required this._spacing,
+    required this._isInCard,
+  });
 
   double _textScale;
 
@@ -288,6 +343,27 @@ class _RenderColumns extends RenderBox
     markNeedsLayout();
   }
 
+  double _spacing;
+
+  set spacing(double value) {
+    if (value == _spacing) return;
+
+    _spacing = value;
+    markNeedsLayout();
+  }
+
+  bool _isInCard;
+
+  set isInCard(bool value) {
+    if (value == _isInCard) return;
+
+    _isInCard = value;
+    markNeedsLayout();
+  }
+
+  /// Between two columns: in a card as much as at its two sides.
+  double get _between => _isInCard ? 2 * AppSpace.cardPadding : _gap;
+
   /// What the cards were divided for.
   ({int room, double textScale})? _cutFor;
   var _cards = <RenderBox>[];
@@ -301,7 +377,7 @@ class _RenderColumns extends RenderBox
   _ColumnData _dataOf(RenderBox child) => child.parentData! as _ColumnData;
 
   double _widthIn(int columns) =>
-      (constraints.maxWidth - (columns - 1) * _gap) / columns;
+      (constraints.maxWidth - (columns - 1) * _between) / columns;
 
   /// Gives those that have a height.
   List<RenderBox> _layoutIn(int columns) {
@@ -320,7 +396,8 @@ class _RenderColumns extends RenderBox
 
   @override
   void performLayout() {
-    final width = constraints.maxWidth + 2 * AppSpace.screenEdge;
+    final edge = AppSpace.screenEdge + (_isInCard ? AppSpace.cardPadding : 0);
+    final width = constraints.maxWidth + 2 * edge;
     final cutFor = (
       room: columnsFor(width, _textScale, _maxColumns),
       textScale: _textScale,
@@ -355,9 +432,9 @@ class _RenderColumns extends RenderBox
     for (final card in cards) {
       final data = _dataOf(card);
       final bottom = bottoms[data.column];
-      final top = bottom == 0 ? 0.0 : bottom + _gap;
+      final top = bottom == 0 ? 0.0 : bottom + _spacing;
 
-      data.offset = Offset(data.column * (_widthIn(_columns) + _gap), top);
+      data.offset = Offset(data.column * (_widthIn(_columns) + _between), top);
       bottoms[data.column] = top + card.size.height;
     }
 
@@ -376,16 +453,18 @@ class _RenderColumns extends RenderBox
     final column = last == null ? 0 : _dataOf(last).column;
     final top = last == null ? 0.0 : bottoms[column] + 2 * _gap;
 
-    _dataOf(end).offset = Offset(column * (_widthIn(_columns) + _gap), top);
+    _dataOf(end).offset = Offset(column * (_widthIn(_columns) + _between), top);
     bottoms[column] = top + end.size.height;
   }
 
   void _cut(List<RenderBox> cards) {
     if (cards.isEmpty) return;
 
-    final starts = cutColumns([
-      for (final card in cards) card.size.height,
-    ], _columns);
+    final starts = cutColumns(
+      [for (final card in cards) card.size.height],
+      _columns,
+      _spacing,
+    );
 
     for (final (index, card) in cards.indexed) {
       _dataOf(card).column = starts.lastIndexWhere((start) => start <= index);

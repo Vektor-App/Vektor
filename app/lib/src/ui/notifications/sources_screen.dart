@@ -389,11 +389,15 @@ class _SourceCard extends StatelessWidget {
                 ),
 
                 if (isGone)
-                  Text(texts.sourceGone, style: textTheme.bodySmall)
+                  AtMost.of(Text(texts.sourceGone, style: textTheme.bodySmall))
                 else if (isHidden)
-                  Text(texts.sourceAccountHidden, style: textTheme.bodySmall)
+                  AtMost.of(
+                    Text(texts.sourceAccountHidden, style: textTheme.bodySmall),
+                  )
                 else if (account == null)
-                  Text(texts.sourceNoAccountText, style: textTheme.bodySmall),
+                  AtMost.of(
+                    Text(texts.sourceNoAccountText, style: textTheme.bodySmall),
+                  ),
 
                 _Line(
                   label: texts.sourceLast,
@@ -484,9 +488,11 @@ class _Silence extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.inline,
         children: [
-          Text(
-            texts.silenceText,
-            style: Theme.of(context).textTheme.bodyMedium,
+          AtMost.of(
+            Text(
+              texts.silenceText,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
           ),
 
           // In a column when half of the card is not enough for a label.
@@ -512,11 +518,13 @@ class _Silence extends StatelessWidget {
             },
           ),
 
-          TextButton(
-            onPressed: onHide,
-            child: Text(
-              texts.silenceHide,
-              semanticsLabel: '${texts.silenceHide}: ${source.appLabel}',
+          AtMost.of(
+            TextButton(
+              onPressed: onHide,
+              child: Text(
+                texts.silenceHide,
+                semanticsLabel: '${texts.silenceHide}: ${source.appLabel}',
+              ),
             ),
           ),
         ],

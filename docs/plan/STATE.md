@@ -797,6 +797,7 @@
 | 74 — Smaller spacing | ✅ | #121 | fields of a form keep 12 between them (`betweenFields`), from the UX review; the fields of an hourly income follow in phase 76 | 2027-01-01 |
 | 75 — Four palettes | ✅ | #131 | three colours and the hint "0.00" were moved for the contrast of AC-209; open for the user: the accent of Graphite is almost the colour of the text, so links look like text | 2027-01-01 |
 | 76 — Wide window: columns of cards | ✅ | #123 | two pull requests; fields stand side by side only when each gets its whole 480, and the button of a form stands under its last card (both after the UX review) | 2027-01-01 |
+| 77 — Wide window: long lists and every screen | ✅ | #138 | the columns of lines inside one card are from 356, not 366: they change together with the columns of the cards | 2027-01-02 |
 | 78 — Icon follows the theme on Android | ✅ | #136 | tried on an emulator with Android 16; not tried: Android before 13, phones of makers with their own launcher (S-34e, by hand) | 2027-01-01 |
 | 79 — Icon of the browser tab | ✅ | #139 | the text at the switch on the web has no test, it was checked by eye | 2027-01-01 |
 | 80 — APK for arm64 only | ⏳ | #140 | steps 1–4 done, the APK has 34,077,099 bytes; the tag, the signing, S-30a and S-34e on a phone are with the user | 2027-01-01 |

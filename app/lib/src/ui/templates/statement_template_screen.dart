@@ -12,6 +12,7 @@ import '../../parse/parse_runner.dart';
 import '../../parse/statement_parser.dart';
 import '../../parse/statement_trial.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../chip.dart';
 import '../command_form.dart';
 import '../control.dart';
@@ -406,7 +407,7 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) => _buildForm(
       context,
-      isWide: constraints.maxWidth >= ScreenLayout.twoColumnsFrom,
+      isWide: columnsFor(constraints.maxWidth, textScaleOf(context), 2) > 1,
     ),
   );
 
@@ -462,10 +463,13 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
         ] else
           ..._buildFields(texts, template, isWide ? const [] : read),
         if (id != null)
-          Builder(
-            builder: (context) => TextButton(
-              onPressed: Locked.of(context) ? null : _handleDelete,
-              child: Text(texts.templateDelete),
+          AtMost(
+            width: AtMost.field,
+            child: Builder(
+              builder: (context) => TextButton(
+                onPressed: Locked.of(context) ? null : _handleDelete,
+                child: Text(texts.templateDelete),
+              ),
             ),
           ),
       ],
@@ -626,16 +630,19 @@ class _StatementTemplateScreenState extends State<StatementTemplateScreen> {
           onChanged: _handleJson,
         ),
       ),
-    Builder(
-      builder: (context) => TextButton(
-        onPressed: template == null || Locked.of(context)
-            ? null
-            : () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ExportScreen(template: template),
+    AtMost(
+      width: AtMost.field,
+      child: Builder(
+        builder: (context) => TextButton(
+          onPressed: template == null || Locked.of(context)
+              ? null
+              : () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ExportScreen(template: template),
+                  ),
                 ),
-              ),
-        child: Text(texts.templateExport),
+          child: Text(texts.templateExport),
+        ),
       ),
     ),
   ];

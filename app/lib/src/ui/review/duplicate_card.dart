@@ -209,13 +209,15 @@ class _DuplicateCardState extends State<DuplicateCard> with SingleAction {
                   style: textTheme.titleMedium!,
                 ),
               ),
-              Text(switch (reason) {
-                DuplicateReason.hold => texts.duplicateWhyHold,
-                DuplicateReason.unknown => texts.duplicateWhyUnknown,
-                DuplicateReason.phones => texts.duplicateWhyPhones,
-                DuplicateReason.statements => texts.duplicateWhyStatements,
-                DuplicateReason.sources => texts.duplicateWhySources,
-              }),
+              AtMost.of(
+                Text(switch (reason) {
+                  DuplicateReason.hold => texts.duplicateWhyHold,
+                  DuplicateReason.unknown => texts.duplicateWhyUnknown,
+                  DuplicateReason.phones => texts.duplicateWhyPhones,
+                  DuplicateReason.statements => texts.duplicateWhyStatements,
+                  DuplicateReason.sources => texts.duplicateWhySources,
+                }),
+              ),
             ],
           ),
           _record(

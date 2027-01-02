@@ -768,7 +768,7 @@
       }
     }
   },
-  "duplicateKeptWaits": "Both count. Say below what the second one was.",
+  "duplicateKeptWaits": "Both count. Say what the second one was.",
   "duplicateMoved": "The first one, {amount}, has already moved money in your savings or between your accounts, with this amount. Open it and choose “Change what it was”, then merge. Or say that these are different.",
   "@duplicateMoved": {
     "placeholders": {

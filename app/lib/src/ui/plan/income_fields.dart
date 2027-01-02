@@ -163,11 +163,15 @@ class _RateFields extends StatelessWidget {
           if (hint case final hint?) Text(hint, style: muted),
           // In a large font a number does not fit in a half of the card.
           if (MediaQuery.textScalerOf(context).scale(1) > 1.3)
-            ...fields
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.betweenFields,
+              children: fields,
+            )
           else
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpace.inline,
+              spacing: AppSpace.betweenFields,
               children: [for (final field in fields) Expanded(child: field)],
             ),
           if (each case final each?)

@@ -809,6 +809,7 @@ class RecordSharedExpense extends Command {
     this.transactionId,
     this.accountId,
     this.expectStatus,
+    this.isOtherCurrency,
   });
 
   final String pairId;
@@ -824,6 +825,11 @@ class RecordSharedExpense extends Command {
 
   /// As in [Assign], only with [transactionId].
   final ExpectedStatus? expectStatus;
+
+  /// The own money of it went from an account in another currency, or came to
+  /// one. Never true with [transactionId] or [accountId]. Null is false. Only
+  /// the user knows it.
+  final bool? isOtherCurrency;
 }
 
 /// Only what changes is not null: the other one can have changed the rest. The
@@ -837,6 +843,7 @@ class EditSharedExpense extends Command {
     this.payer,
     this.shares,
     this.whatFor,
+    this.isOtherCurrency,
   });
 
   final String expenseId;
@@ -847,6 +854,9 @@ class EditSharedExpense extends Command {
 
   /// An empty one: it is not said any more.
   final String? whatFor;
+
+  /// As in [RecordSharedExpense], but null leaves it.
+  final bool? isOtherCurrency;
 }
 
 /// It stays in the history of the ledger, marked and not counted.
@@ -869,6 +879,7 @@ class RecordSettlement extends Command {
     this.transactionId,
     this.accountId,
     this.expectStatus,
+    this.isOtherCurrency,
   });
 
   final String pairId;
@@ -884,6 +895,9 @@ class RecordSettlement extends Command {
 
   /// As in [Assign], only with [transactionId].
   final ExpectedStatus? expectStatus;
+
+  /// As in [RecordSharedExpense].
+  final bool? isOtherCurrency;
 }
 
 /// As [EditSharedExpense].
@@ -894,12 +908,14 @@ class EditSettlement extends Command {
     this.amount,
     this.date,
     this.payer,
+    this.isOtherCurrency,
   });
 
   final String settlementId;
   final Money? amount;
   final LocalDate? date;
   final Payer? payer;
+  final bool? isOtherCurrency;
 }
 
 /// As [DeleteSharedExpense].

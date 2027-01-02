@@ -35,9 +35,10 @@ abstract final class EverydaySpending {
   }
 
   /// The own part of the purchases of the joint payers, and what cash has
-  /// settled, in the ledgers in the currency of [state]. A record with a
-  /// transaction counts where that is, see [_partOf]; one whose transaction waits
-  /// as a possible duplicate, or is for something else, is without one here.
+  /// settled, in the ledgers in the currency of [state]. Not what the user has
+  /// paid from an account in another currency. A record with a transaction counts
+  /// where that is, see [_partOf]; one whose transaction waits as a possible
+  /// duplicate, or is for something else, is without one here.
   static Money _ofLedgers(UserState state, PeriodRef period) {
     bool isAlone(SharedRecord record) => switch (record.transactionId) {
       null => true,
@@ -52,6 +53,7 @@ abstract final class EverydaySpending {
         .where(
           (record) =>
               record.claim.currency == state.currency &&
+              !record.isOtherCurrency &&
               record.date.compareTo(period.start) >= 0 &&
               (period.end == null || record.date.compareTo(period.end!) < 0) &&
               isAlone(record),

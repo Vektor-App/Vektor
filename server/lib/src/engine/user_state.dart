@@ -1173,6 +1173,7 @@ class SharedRecord {
     required this.claim,
     required this.date,
     this.transactionId,
+    this.isOtherCurrency = false,
   });
 
   final String id;
@@ -1185,6 +1186,10 @@ class SharedRecord {
 
   /// Whose money it is. Null for cash and for what the other one has paid.
   final String? transactionId;
+
+  /// The own money of it is on an account in another currency, so it changes
+  /// nothing of what was spent.
+  final bool isOtherCurrency;
 }
 
 /// A what-if scenario (UC-19).

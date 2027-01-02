@@ -589,8 +589,10 @@ void main() {
           change.row!.keys,
           unorderedEquals([
             for (final column in columns) column.single,
-            // Of its link, which has no row here.
+            // Of the own link, which has no row here.
             if (entity == Entity.transactions) 'is_record_author',
+            if (entity == Entity.sharedExpenses || entity == Entity.settlements)
+              'is_other_currency',
           ]),
           reason: entity.table,
         );

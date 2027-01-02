@@ -117,6 +117,28 @@ enum Entity {
   final String? _setRev;
 }
 
+/// Only the own link is joined: nobody learns of that of the other one.
+const _sharedExpenses =
+    '''
+  SELECT e.*, $isOtherCurrencySql AS is_other_currency,
+    CASE p.user_a WHEN \$1::uuid THEN 'a' ELSE 'b' END AS side
+  FROM shared_expenses e JOIN pairs p ON p.id = e.pair_id
+  LEFT JOIN shared_links l
+    ON l.user_id = \$1::uuid AND l.record_id = e.id
+  WHERE \$1::uuid IN (p.user_a, p.user_b) AND e.id = ANY(\$2)
+''';
+
+const _settlements =
+    '''
+  SELECT e.*, $isOtherCurrencySql AS is_other_currency,
+    CASE p.user_a WHEN \$1::uuid THEN 'a' ELSE 'b' END AS side
+  FROM (SELECT *, NULL AS shares FROM settlements) e
+  JOIN pairs p ON p.id = e.pair_id
+  LEFT JOIN shared_links l
+    ON l.user_id = \$1::uuid AND l.record_id = e.id
+  WHERE \$1::uuid IN (p.user_a, p.user_b) AND e.id = ANY(\$2)
+''';
+
 abstract final class ChangeLog {
   static final _byTable = {for (final e in Entity.values) e.table: e};
 
@@ -361,16 +383,8 @@ abstract final class ChangeLog {
           ON u.id IN (p.user_a, p.user_b) AND u.id <> $1::uuid
         WHERE $1::uuid IN (p.user_a, p.user_b) AND p.id = ANY($2)
         ''', params),
-      Entity.sharedExpenses => db.query(r'''
-        SELECT e.*, CASE p.user_a WHEN $1::uuid THEN 'a' ELSE 'b' END AS side
-        FROM shared_expenses e JOIN pairs p ON p.id = e.pair_id
-        WHERE $1::uuid IN (p.user_a, p.user_b) AND e.id = ANY($2)
-        ''', params),
-      Entity.settlements => db.query(r'''
-        SELECT e.*, CASE p.user_a WHEN $1::uuid THEN 'a' ELSE 'b' END AS side
-        FROM settlements e JOIN pairs p ON p.id = e.pair_id
-        WHERE $1::uuid IN (p.user_a, p.user_b) AND e.id = ANY($2)
-        ''', params),
+      Entity.sharedExpenses => db.query(_sharedExpenses, params),
+      Entity.settlements => db.query(_settlements, params),
       Entity.sharedHistory => db.query(r'''
         SELECT h.*, CASE p.user_a WHEN $1::uuid THEN 'a' ELSE 'b' END AS side
         FROM shared_history h JOIN pairs p ON p.id = h.pair_id

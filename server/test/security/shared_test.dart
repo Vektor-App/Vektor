@@ -218,4 +218,72 @@ void main() {
       {-77700: null, -3000: null, -500: null},
     );
   });
+
+  test('test_partner_cannot_tell_the_mark_of_another_currency', () async {
+    // The ids and the times are the same on both servers.
+    Future<List<String>> seen({required bool isMarked}) async {
+      final (server, [anna, boris]) = await startMembers(['anna', 'boris']);
+      final pair = await link(anna, boris);
+      final steps = <String>[];
+      Future<void> look() async => steps.add(
+        [
+          await _readBy(boris),
+          ...await server.rows(
+            'SELECT c::text FROM change_log c JOIN users u ON u.id = c.user_id '
+            "WHERE u.login = 'boris' ORDER BY c.rev",
+          ),
+          ...await server.rows(
+            'SELECT h::text FROM shared_history h ORDER BY 1',
+          ),
+        ].join('\n'),
+      );
+      final mark = {if (isMarked) 'isOtherCurrency': true};
+
+      final bought = await anna.expense(pair, 10000, mark);
+      await look();
+      final paid = await anna.settlement(pair, 5000, mark);
+      await look();
+      final given = await boris.settlement(pair, 1000);
+      await look();
+
+      final settled = {'settlementId': given['settlementId']};
+      await anna.send('editSettlement', {...settled, ...mark});
+      await look();
+      await anna.send('editSettlement', {
+        ...settled,
+        if (isMarked) 'isOtherCurrency': false,
+      });
+      await look();
+      // Nothing of the ledger has changed.
+      expect(steps.sublist(3), everyElement(steps[2]));
+
+      await anna.send('editSharedExpense', {
+        'expenseId': bought['expenseId'],
+        'amount': eur(9000),
+        ...mark,
+      });
+      await look();
+      if (isMarked) {
+        expect(await _readBy(anna), contains('"is_other_currency":true'));
+      }
+      await anna.assign(await anna.transaction(-5000), {
+        'type': 'settlement',
+        'settlementId': paid['settlementId'],
+      });
+      await look();
+      await boris.send('editSharedExpense', {
+        'expenseId': bought['expenseId'],
+        'payer': 'me',
+      });
+      await look();
+
+      return steps;
+    }
+
+    final without = await seen(isMarked: false);
+
+    expect(await seen(isMarked: true), without);
+    expect(without.last, contains('"is_other_currency":false'));
+    expect(without.last, isNot(contains('"is_other_currency":true')));
+  });
 }

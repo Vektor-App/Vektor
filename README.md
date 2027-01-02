@@ -79,15 +79,15 @@ Android itself refuses an update that is signed with another certificate.
 
 ```sh
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity https://github.com/Vektor-App/Vektor/.github/workflows/release.yml@refs/tags/v1.0.0 \
+  --certificate-identity https://github.com/Vektor-App/Vektor/.github/workflows/release.yml@refs/tags/v1.2.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
 ```
 
 ```sh
 cosign verify \
-  --certificate-identity https://github.com/Vektor-App/Vektor/.github/workflows/release.yml@refs/tags/v1.0.0 \
+  --certificate-identity https://github.com/Vektor-App/Vektor/.github/workflows/release.yml@refs/tags/v1.2.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  ghcr.io/vektor-app/vektor-server@sha256:9af8c7755b49a8181288bc6572ff92cd46f0dfa4c46c072513ab424551c51878
+  ghcr.io/vektor-app/vektor-server@sha256:1948b58cec143321ebdc8221e64affa2cebf06e87b0bcbe94a2e35e6eebe3c77
 ```
 
 ## Run your own server
@@ -140,12 +140,12 @@ docker run -d --name vektor-db --network vektor --restart unless-stopped \
   --env-file db.env -v vektor-db:/var/lib/postgresql/data postgres:17
 ```
 
-**4. Start the server.** This is the image of v1.0.0. The digest of every version is in the text of its [release](https://github.com/Vektor-App/Vektor/releases).
+**4. Start the server.** This is the image of v1.2.0. The digest of every version is in the text of its [release](https://github.com/Vektor-App/Vektor/releases).
 
 ```sh
 docker run -d --name vektor --network vektor --restart unless-stopped --init \
   --env-file server.env -p 127.0.0.1:8080:8080 --entrypoint /app/bin/server \
-  ghcr.io/vektor-app/vektor-server@sha256:9af8c7755b49a8181288bc6572ff92cd46f0dfa4c46c072513ab424551c51878
+  ghcr.io/vektor-app/vektor-server@sha256:1948b58cec143321ebdc8221e64affa2cebf06e87b0bcbe94a2e35e6eebe3c77
 ```
 
 `--entrypoint` is necessary: without it the image asks an [Infisical](https://infisical.com) server for its secrets and does not start.

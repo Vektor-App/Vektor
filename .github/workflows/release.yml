@@ -181,7 +181,7 @@ jobs:
           CODE: ${{ steps.version.outputs.code }}
         run: |
           sed -i '/signingConfig = signingConfigs.getByName("debug")/d' android/app/build.gradle.kts
-          flutter build apk --release --build-name "$NAME" --build-number "$CODE"
+          flutter build apk --release --target-platform android-arm64 --build-name "$NAME" --build-number "$CODE"
           mkdir ../unsigned
           mv build/app/outputs/flutter-apk/app-release.apk ../unsigned/
           result=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify ../unsigned/app-release.apk 2>&1 || true)
@@ -268,11 +268,12 @@ jobs:
         run: |
           manifest="$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print unsigned/app-release.apk)"
 
-          MANIFEST="$manifest" python3 -I - <<'PYTHON'
+          MANIFEST="$manifest" APK=unsigned/app-release.apk python3 -I - <<'PYTHON'
           import os
           import re
           import sys
           import xml.etree.ElementTree as ET
+          import zipfile
 
           ANDROID = "{http://schemas.android.com/apk/res/android}"
           COMPONENTS = {"activity", "activity-alias", "service", "receiver", "provider"}
@@ -310,6 +311,14 @@ jobs:
                   "android.permission.DUMP",
           }
           TEST_CODE = re.compile(r"patrol|integration_test|androidx\.test|junit", re.I)
+          LIBRARIES = {
+              f"lib/arm64-v8a/{name}.so"
+              for name in (
+                  "libapp", "libflutter", "libpdfium", "libsqlite3", "libpdfrx_pdfium_gate",
+                  "libdatastore_shared_counter",
+              )
+          }
+          MAX_SIZE = 40_000_000
 
           manifest = ET.fromstring(os.environ["MANIFEST"])
           application = manifest.find("application")
@@ -408,6 +417,29 @@ jobs:
                       f"activity-alias {name} must have one intent filter, MAIN and LAUNCHER"
                   )
 
+          apk = os.environ["APK"]
+          with zipfile.ZipFile(apk) as archive:
+              libraries = {name for name in archive.namelist() if name.startswith("lib/")}
+          for name in sorted(LIBRARIES - libraries):
+              errors.append(f"{name} is missing")
+          for name in sorted(libraries - LIBRARIES):
+              errors.append(f"{name} is not allowed")
+
+          size = os.path.getsize(apk)
+          if size > MAX_SIZE:
+              errors.append(f"the APK has {size} bytes, more than {MAX_SIZE}")
+
+          # The versionCode is that of tool/app_version.sh.
+          tag = os.environ.get("GITHUB_REF_NAME", "")
+          if tag.startswith("v"):
+              major, minor, patch = map(int, tag[1:].split("."))
+              for name, value in {
+                  "versionName": tag[1:],
+                  "versionCode": str(major * 1_000_000 + minor * 1000 + patch),
+              }.items():
+                  if attribute(manifest, name) != value:
+                      errors.append(f"android:{name} must be {value} for the tag {tag}")
+
           for error in errors:
               print(error, file=sys.stderr)
           sys.exit(1 if errors else 0)
@@ -433,6 +465,11 @@ jobs:
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
             --v4-signing-enabled false --out "$apk" unsigned/app-release.apk
           "$apksigner" verify --print-certs "$apk"
+
+          size=$(wc -c < "$apk" | tr -d ' ')
+          if [ "$size" -gt 40000000 ]; then
+            echo "The signed APK has $size bytes, more than 40000000"; exit 1
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: android

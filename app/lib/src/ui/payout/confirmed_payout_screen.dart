@@ -6,6 +6,7 @@ import '../../local/confirmed_payout.dart';
 import '../../local/time_zone.dart';
 import '../../local/user_data.dart';
 import '../app_card.dart';
+import '../card_columns.dart';
 import '../command_form.dart';
 import '../day_text.dart';
 import '../done_message.dart';
@@ -171,37 +172,43 @@ class _ConfirmedPayoutScreenState extends State<ConfirmedPayoutScreen> {
     ];
     final children = [
       if (shown.offlineSince != null) OfflineMark(shown: shown),
-      AllocationSum(
-        label: amount.minor == 0
-            ? texts.payoutWasNone
-            : texts.payoutYouReceived,
-        amount: amount,
-        note: switch (payout.forecast) {
-          null => null,
-          final forecast => expectedText(context, forecast),
-        },
-        allocation: allocation,
-      ),
-      if (payout.history.isNotEmpty)
-        _Corrections(
-          changes: payout.history,
-          currency: currency,
-          timeZone: timeZone,
-          today: today,
-        ),
-      if (allocation != null) ...[
-        AllocationResult(allocation: allocation),
-        if (target != null)
-          SurplusField(
-            rooms: rooms,
-            plan: items,
-            chosen: target,
-            part: _part,
-            isPart: _isPart,
-            onChoose: (target) => setState(() => _target = target),
-            onPart: (isPart) => setState(() => _isPart = isPart),
-            onChanged: () => setState(() {}),
+      CardGroup(
+        children: [
+          AllocationSum(
+            label: amount.minor == 0
+                ? texts.payoutWasNone
+                : texts.payoutYouReceived,
+            amount: amount,
+            note: switch (payout.forecast) {
+              null => null,
+              final forecast => expectedText(context, forecast),
+            },
+            allocation: allocation,
           ),
+          if (payout.history.isNotEmpty)
+            _Corrections(
+              changes: payout.history,
+              currency: currency,
+              timeZone: timeZone,
+              today: today,
+            ),
+          if (allocation != null) ...[
+            AllocationResult(allocation: allocation),
+            if (target != null)
+              SurplusField(
+                rooms: rooms,
+                plan: items,
+                chosen: target,
+                part: _part,
+                isPart: _isPart,
+                onChoose: (target) => setState(() => _target = target),
+                onPart: (isPart) => setState(() => _isPart = isPart),
+                onChanged: () => setState(() {}),
+              ),
+          ],
+        ],
+      ),
+      if (allocation != null)
         OneOffBuilder(
           data: user,
           builder: (_, oneOffs) => AllocationCard(
@@ -210,7 +217,6 @@ class _ConfirmedPayoutScreenState extends State<ConfirmedPayoutScreen> {
             oneOffs: oneOffs,
           ),
         ),
-      ],
       AppCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

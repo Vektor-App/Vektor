@@ -34,6 +34,9 @@ class LauncherIcon(private val context: Context) {
         set(mapOf(wanted to true) + (ALIASES.values - wanted).associateWith { false })
     }
 
+    /** What [change] is about to disable. */
+    fun toDisable(palette: String): Set<String> = enabled() - ALIASES.getValue(palette)
+
     /**
      * The process has died between the two steps of [change]. What has started
      * the open task, [opener], stays until [change].

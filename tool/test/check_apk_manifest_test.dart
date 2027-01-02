@@ -10,9 +10,23 @@ const _permissions =
 const _attributes =
     'android:allowBackup="false" android:fullBackupContent="false" '
     'android:dataExtractionRules="@ref/0x7f0b0000"';
+const _activity =
+    '<activity android:name="app.vektor.VektorActivity" '
+    'android:exported="false" />';
 const _launcher =
-    '<activity android:name="app.vektor.MainActivity" '
-    'android:exported="true" />';
+    '<intent-filter><action android:name="android.intent.action.MAIN" />'
+    '<category android:name="android.intent.category.LAUNCHER" />'
+    '</intent-filter>';
+final _icons = [
+  for (final (name, isEnabled) in [
+    ('MainActivity', true), //
+    ('IconSea', false), ('IconForest', false), ('IconGraphite', false),
+  ])
+    '<activity-alias android:name="app.vektor.$name" android:exported="true" '
+        'android:enabled="$isEnabled" '
+        'android:targetActivity="app.vektor.VektorActivity">'
+        '$_launcher</activity-alias>',
+].join();
 const _listener =
     '<service android:name="app.vektor.VektorListenerService" '
     'android:exported="true" android:permission='
@@ -54,6 +68,8 @@ void _test(List<String> command) {
     String attributes = _attributes,
     String components = '',
     String listener = _listener,
+    String activity = _activity,
+    String? icons,
     String package = 'app.vektor',
     String elements = '',
     String manifestAttributes = '',
@@ -63,7 +79,8 @@ void _test(List<String> command) {
       ..writeAsStringSync(
         '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
         'package="$package" $manifestAttributes>$permissions$elements'
-        '<application $attributes>$_launcher$listener$components</application>'
+        '<application $attributes>$activity${icons ?? _icons}$listener'
+        '$components</application>'
         '</manifest>',
       );
     final analyzer = File(
@@ -167,6 +184,113 @@ void _test(List<String> command) {
       'exported receiver com.example.Receiver',
     );
   });
+
+  // T-I10, D-22.
+  test('fails when others can start the activity', () {
+    expectRefused(
+      check(activity: _activity.replaceFirst('"false"', '"true"')),
+      'exported activity app.vektor.VektorActivity is not in the allowlist',
+    );
+  });
+
+  test('fails on a fifth icon', () {
+    expectRefused(
+      check(
+        icons: '$_icons${_icons.replaceAll('app.vektor.', 'app.vektor.X')}',
+      ),
+      'exported activity-alias app.vektor.XIconSea is not in the allowlist',
+    );
+  });
+
+  test('fails on another component with a launcher icon', () {
+    for (final exported in ['true', 'false']) {
+      expectRefused(
+        check(
+          components:
+              '<activity android:name="com.example.Activity" '
+              'android:exported="$exported">$_launcher</activity>',
+        ),
+        'activity com.example.Activity must not have a launcher icon',
+      );
+    }
+  });
+
+  for (final name in [
+    'MainActivity',
+    'IconSea',
+    'IconForest',
+    'IconGraphite',
+  ]) {
+    final icon = RegExp(
+      '<activity-alias android:name="app.vektor.$name".*?</activity-alias>',
+    ).stringMatch(_icons)!;
+    String change(Pattern from, String to) {
+      final changed = icon.replaceFirst(from, to);
+      expect(changed, isNot(icon));
+
+      return _icons.replaceFirst(icon, changed);
+    }
+
+    test('fails without the icon $name', () {
+      expectRefused(
+        check(icons: _icons.replaceFirst(icon, '')),
+        'activity-alias app.vektor.$name is missing',
+      );
+    });
+
+    final isEnabled = name == 'MainActivity';
+
+    for (final enabled in [
+      'android:enabled="${!isEnabled}"',
+      'android:enabled="@ref/0x7f040001"',
+      '',
+    ]) {
+      test('fails when $name has not its own enabled: "$enabled"', () {
+        expectRefused(
+          check(icons: change(RegExp('android:enabled="[^"]*"'), enabled)),
+          'activity-alias app.vektor.$name must have '
+          'android:enabled="$isEnabled"',
+        );
+      });
+    }
+
+    test('fails when $name opens another activity', () {
+      expectRefused(
+        check(icons: change('VektorActivity', 'OtherActivity')),
+        'activity-alias app.vektor.$name must have '
+        'android:targetActivity="app.vektor.VektorActivity"',
+      );
+    });
+
+    test('fails when nobody can start $name', () {
+      expectRefused(
+        check(icons: change('exported="true"', 'exported="false"')),
+        'activity-alias app.vektor.$name must have android:exported="true"',
+      );
+    });
+
+    for (final (what, filters) in [
+      ('a second intent filter', '$_launcher<intent-filter />'),
+      ('two launcher filters', '$_launcher$_launcher'),
+      ('no intent filter', ''),
+      (
+        'more in its filter',
+        _launcher.replaceFirst(
+          '</intent-filter>',
+          '<data android:scheme="https" /></intent-filter>',
+        ),
+      ),
+      ('less in its filter', _launcher.replaceFirst(RegExp('<cat.*?>'), '')),
+    ]) {
+      test('fails on $name with $what', () {
+        expectRefused(
+          check(icons: change(_launcher, filters)),
+          'activity-alias app.vektor.$name must have one intent filter, '
+          'MAIN and LAUNCHER',
+        );
+      });
+    }
+  }
 
   for (final name in [
     'pl.leancode.patrol.PatrolService',

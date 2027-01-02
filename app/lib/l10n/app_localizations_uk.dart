@@ -428,6 +428,13 @@ class AppLocalizationsUk extends AppLocalizations {
   String get paletteGraphite => 'Графіт';
 
   @override
+  String get iconFollowsTheme => 'Іконка в кольорах теми';
+
+  @override
+  String get iconFollowsThemeAndroid =>
+      'Іконка змінюється, коли ви виходите із застосунку або блокуєте екран. Застосунок при цьому закривається: усе, що ви не зберегли, зникне. Ярлик на головному екрані може зникнути або переміститися.';
+
+  @override
   String get mainCurrency => 'Основна валюта';
 
   @override

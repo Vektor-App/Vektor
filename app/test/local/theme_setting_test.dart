@@ -24,8 +24,9 @@ void main() {
         await theme.chooseMode(mode);
         await theme.choosePalette(palette);
 
-        expect(theme.value, (mode: mode, palette: palette));
-        expect(await saved(), (mode: mode, palette: palette));
+        final look = (mode: mode, palette: palette, isIconFollowing: false);
+        expect(theme.value, look);
+        expect(await saved(), look);
       }
     }
   });
@@ -33,7 +34,11 @@ void main() {
   test('S-34a: a mode saved by v1.0.0 is kept', () async {
     save({'theme': 'dark'});
 
-    expect(await saved(), (mode: ThemeMode.dark, palette: AppPalette.warmRoad));
+    expect(await saved(), (
+      mode: ThemeMode.dark,
+      palette: AppPalette.warmRoad,
+      isIconFollowing: false,
+    ));
   });
 
   test('S-34a: a choice writes only its own key', () async {
@@ -44,6 +49,10 @@ void main() {
     save({});
     await (await ThemeSetting.read()).chooseMode(ThemeMode.dark);
     expect(await SharedPreferencesAsync().getAll(), {'theme': 'dark'});
+
+    save({});
+    await (await ThemeSetting.read()).followWithIcon(true);
+    expect(await SharedPreferencesAsync().getAll(), {'iconFollowsTheme': true});
   });
 
   test('S-34a: an unknown value is the default of its key alone', () async {
@@ -52,6 +61,7 @@ void main() {
       expect(await saved(), (
         mode: ThemeMode.system,
         palette: AppPalette.forest,
+        isIconFollowing: false,
       ));
     }
 
@@ -60,6 +70,7 @@ void main() {
       expect(await saved(), (
         mode: ThemeMode.light,
         palette: AppPalette.warmRoad,
+        isIconFollowing: false,
       ));
     }
   });
@@ -71,18 +82,64 @@ void main() {
 
     await theme.chooseMode(ThemeMode.dark);
     await theme.choosePalette(AppPalette.graphite);
+    await theme.followWithIcon(true);
 
-    expect(theme.value, (mode: ThemeMode.dark, palette: AppPalette.graphite));
+    expect(theme.value, (
+      mode: ThemeMode.dark,
+      palette: AppPalette.graphite,
+      isIconFollowing: true,
+    ));
+  });
+
+  // AC-210.
+  test('the icon is that of Warm road until it follows the palette', () async {
+    save({'palette': 'forest'});
+    final theme = await ThemeSetting.read();
+    expect(theme.value.iconPalette, AppPalette.warmRoad);
+
+    await theme.followWithIcon(true);
+    expect(theme.value.iconPalette, AppPalette.forest);
+    await theme.chooseMode(ThemeMode.dark);
+    await theme.choosePalette(AppPalette.sea);
+    expect(theme.value.iconPalette, AppPalette.sea);
+    expect((await saved()).iconPalette, AppPalette.sea);
+
+    await theme.followWithIcon(false);
+    expect(theme.value.palette, AppPalette.sea);
+    expect((await saved()).iconPalette, AppPalette.warmRoad);
+  });
+
+  test('an unknown value does not turn the icon on', () async {
+    for (final value in <Object>['true', 1]) {
+      save({'palette': 'sea', 'iconFollowsTheme': value});
+      expect(await saved(), (
+        mode: ThemeMode.system,
+        palette: AppPalette.sea,
+        isIconFollowing: false,
+      ));
+    }
   });
 }
 
 const AppLook _byDefault = (
   mode: ThemeMode.system,
   palette: AppPalette.warmRoad,
+  isIconFollowing: false,
 );
 
 base class _NoFile extends InMemorySharedPreferencesAsync {
   _NoFile() : super.empty();
+
+  @override
+  Future<bool?> getBool(String key, SharedPreferencesOptions options) =>
+      throw const FormatException('Unexpected end of input');
+
+  @override
+  Future<bool> setBool(
+    String key,
+    bool value,
+    SharedPreferencesOptions options,
+  ) => throw const FormatException('Unexpected end of input');
 
   @override
   Future<String?> getString(String key, SharedPreferencesOptions options) =>

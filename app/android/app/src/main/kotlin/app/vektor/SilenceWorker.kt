@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -83,11 +84,12 @@ class SilenceWorker(context: Context, parameters: WorkerParameters) :
         return Result.success()
     }
 
+    /** Not by an alias: the next icon has another one (D-22). */
     private fun openApp(): PendingIntent = PendingIntent.getActivity(
         applicationContext,
         0,
-        applicationContext.packageManager
-            .getLaunchIntentForPackage(applicationContext.packageName),
+        Intent(applicationContext, VektorActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_IMMUTABLE,
     )
 

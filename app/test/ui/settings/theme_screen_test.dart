@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vektor_app/l10n/app_localizations.dart';
+import 'package:vektor_app/src/app_icon/app_icon.dart';
+import 'package:vektor_app/src/ui/module_switch.dart';
 import 'package:vektor_app/src/ui/palettes.dart';
 import 'package:vektor_app/src/ui/settings/settings_screen.dart';
 
@@ -140,6 +142,77 @@ void main() {
     expect(find.text('Sea · Dark'), findsOneWidget);
   });
 
+  // AC-210.
+  testApp('the switch of the icon is under the palettes, with its warning', (
+    tester,
+    app,
+  ) async {
+    final icon = _Icon();
+    app.appIcon = icon;
+    await app.show();
+    await app.signIn();
+    await openTheme(tester, app);
+    await app.goOffline();
+    final title = find.text('Icon follows the theme');
+    final warning = find.text(
+      'The icon changes when you leave the app or lock the screen. The app '
+      'closes then: what you have not saved is lost. Its shortcut on the home '
+      'screen may disappear or move.',
+    );
+    bool isOn() => tester
+        .widget<ModuleSwitch>(
+          find.ancestor(of: title, matching: find.byType(ModuleSwitch)),
+        )
+        .value;
+    await tester.ensureVisible(title);
+    await tester.pumpAndSettle();
+    expect(isOn(), isFalse);
+    expect(warning, findsOneWidget);
+    expect(
+      tester.getTopLeft(title).dy,
+      greaterThan(tester.getBottomLeft(find.text('Graphite')).dy),
+    );
+
+    // Without the switch the palette changes only the app.
+    await app.tap(find.text('Sea'));
+    expect(icon.shown, [AppPalette.warmRoad]);
+
+    await app.tap(title);
+    await tester.pumpAndSettle();
+    expect(isOn(), isTrue);
+    expect(warning, findsOneWidget);
+    expect(icon.shown.last, AppPalette.sea);
+    await app.tap(find.text('Forest'));
+    expect(icon.shown.last, AppPalette.forest);
+    await app.tap(find.text('Dark'));
+    expect(icon.shown.last, AppPalette.forest);
+
+    // The choice is still there after a restart.
+    await tester.pumpWidget(const SizedBox());
+    app.restart();
+    await app.show();
+    await openTheme(tester, app);
+    expect(isOn(), isTrue);
+
+    await app.tap(title);
+    await tester.pumpAndSettle();
+    expect(isOn(), isFalse);
+    expect(icon.shown.last, AppPalette.warmRoad);
+    expectLook(tester, AppPalette.forest.dark);
+  });
+
+  testApp('no switch where the icon cannot change', (tester, app) async {
+    await app.show();
+    await app.signIn();
+    await openTheme(tester, app);
+
+    expect(find.text('Graphite'), findsOneWidget);
+    expect(
+      find.text('Icon follows the theme', skipOffstage: false),
+      findsNothing,
+    );
+  });
+
   testApp('the theme follows the system until one is chosen', (
     tester,
     app,
@@ -189,5 +262,38 @@ void main() {
       expect(brokenWords(tester), isEmpty);
       expect(tester.takeException(), isNull);
     });
+
+    // AC-210.
+    testApp('large letters break no word of the theme, $languageCode', (
+      tester,
+      app,
+    ) async {
+      await loadNunito(tester);
+      final texts = lookupAppLocalizations(Locale(languageCode));
+      app.appIcon = _Icon();
+      await app.show(
+        locale: Locale(languageCode),
+        size: const Size(320, 568),
+        textScale: 2,
+      );
+      await app.signIn();
+      await app.tap(find.byIcon(Icons.more_horiz_rounded));
+      await app.tap(find.text(texts.settings));
+      await app.waitFor(find.text(texts.theme));
+      await app.tap(find.text(texts.theme));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(texts.iconFollowsThemeAndroid));
+      await tester.pumpAndSettle();
+
+      expect(brokenWords(tester), isEmpty);
+      expect(tester.takeException(), isNull);
+    });
   }
+}
+
+class _Icon implements AppIcon {
+  final shown = <AppPalette>[];
+
+  @override
+  Future<void> show(AppPalette palette) async => shown.add(palette);
 }

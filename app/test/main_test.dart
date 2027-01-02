@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,7 +21,20 @@ import 'support/test_storage.dart';
 void main() {
   late TestStorage storage;
 
-  setUp(() => storage = TestStorage());
+  final icons = <MethodCall>[];
+
+  setUp(() {
+    storage = TestStorage();
+    icons.clear();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('vektor/app_icon'), (
+          call,
+        ) async {
+          icons.add(call);
+
+          return null;
+        });
+  });
   tearDown(() => storage.delete());
 
   Future<void> start(WidgetTester tester) async {
@@ -72,6 +87,32 @@ void main() {
       Theme.of(screen).scaffoldBackgroundColor,
       AppPalette.sea.dark.scaffoldBackgroundColor,
     );
+  });
+
+  // AC-210.
+  for (final (isFollowing, icon) in [(true, 'forest'), (false, 'warmRoad')]) {
+    testWidgets('the start asks for the icon $icon', (tester) async {
+      await tester.runAsync(() async {
+        await SharedPreferencesAsync().setString('palette', 'forest');
+        await SharedPreferencesAsync().setBool('iconFollowsTheme', isFollowing);
+      });
+
+      await start(tester);
+
+      expect(icons, [isMethodCall('show', arguments: icon)]);
+    });
+  }
+
+  testWidgets('no icon is asked for where it cannot change', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+
+    try {
+      await start(tester);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+
+    expect(icons, isEmpty);
   });
 
   // The text of a database error can hold data of the user.

@@ -27,9 +27,21 @@ PERMISSIONS = {
     "android.permission.WAKE_LOCK",
 }
 LISTENER = ("service", "app.vektor.VektorListenerService")
+# The icons (D-22), with what is on in a new installation.
+ICONS = {
+    "app.vektor.MainActivity": "true",
+    "app.vektor.IconSea": "false",
+    "app.vektor.IconForest": "false",
+    "app.vektor.IconGraphite": "false",
+}
+ACTIVITY = "app.vektor.VektorActivity"
+LAUNCHER = [
+    ("action", "android.intent.action.MAIN"),
+    ("category", "android.intent.category.LAUNCHER"),
+]
 # With the permission that others need to start it.
 EXPORTED = {
-    ("activity", "app.vektor.MainActivity"): None,
+    **{("activity-alias", name): None for name in ICONS},
     LISTENER: "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
     ("service", "androidx.work.impl.background.systemjob.SystemJobService"):
         "android.permission.BIND_JOB_SERVICE",
@@ -45,6 +57,13 @@ errors = []
 
 def attribute(element, name):
     return element.get(ANDROID + name)
+
+
+def filters(component):
+    return [
+        sorted((e.tag, e.get(ANDROID + "name") or "") for e in intent_filter)
+        for intent_filter in component.iterfind("intent-filter")
+    ]
 
 
 if manifest.get("package") != "app.vektor":
@@ -87,6 +106,10 @@ for element in manifest.iter():
     if element.tag not in COMPONENTS:
         continue
 
+    is_icon = element.tag == "activity-alias" and name in ICONS
+    if not is_icon and any(set(LAUNCHER) <= set(f) for f in filters(element)):
+        errors.append(f"{element.tag} {name} must not have a launcher icon")
+
     exported = attribute(element, "exported")
     if exported is None:
         exported = "false" if element.find("intent-filter") is None else "true"
@@ -104,6 +127,25 @@ for element in manifest.iter():
 
 if LISTENER not in exported_components:
     errors.append(f"{' '.join(LISTENER)} is not exported")
+
+icons = {
+    e.get(ANDROID + "name"): e for e in manifest.iterfind("application/activity-alias")
+}
+for name, enabled in ICONS.items():
+    icon = icons.get(name)
+    if icon is None:
+        errors.append(f"activity-alias {name} is missing")
+        continue
+
+    for key, value in {
+        "enabled": enabled, "exported": "true", "targetActivity": ACTIVITY,
+    }.items():
+        if icon.get(ANDROID + key) != value:
+            errors.append(f'activity-alias {name} must have android:{key}="{value}"')
+    if filters(icon) != [LAUNCHER]:
+        errors.append(
+            f"activity-alias {name} must have one intent filter, MAIN and LAUNCHER"
+        )
 
 for error in errors:
     print(error, file=sys.stderr)

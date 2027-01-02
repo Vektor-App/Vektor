@@ -3,6 +3,7 @@ package app.vektor
 import android.app.Activity
 import android.app.NotificationManager
 import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.os.Process
@@ -114,6 +115,19 @@ object TestPhone {
         shell(
             "am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " +
                 "-f 0x10200000 -n app.vektor/.$alias --es cached_engine_id $ENGINE",
+        )
+        waitFor("app", 60) { shownActivity() != null }
+
+        return shownActivity()!!
+    }
+
+    /** As `SilenceWorker` does it: by no alias. The app runs in [engine]. */
+    fun openFromNotification(engine: FlutterEngine): Activity {
+        FlutterEngineCache.getInstance().put(ENGINE, engine)
+        context.startActivity(
+            Intent(context, VektorActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("cached_engine_id", ENGINE),
         )
         waitFor("app", 60) { shownActivity() != null }
 

@@ -18,6 +18,7 @@ class IncomeFields extends StatelessWidget {
     required this.input,
     required this.currency,
     required this.onChanged,
+    this.hasNone = false,
     super.key,
   });
 
@@ -27,8 +28,13 @@ class IncomeFields extends StatelessWidget {
   final Currency currency;
   final VoidCallback onChanged;
 
-  void _handleKind({required bool isRate}) {
-    input.isRate = isRate;
+  /// "No income" can be chosen.
+  final bool hasNone;
+
+  void _handleKind({required bool isRate, bool isNone = false}) {
+    input
+      ..isRate = isRate
+      ..isNone = isNone;
     onChanged();
   }
 
@@ -60,8 +66,14 @@ class IncomeFields extends StatelessWidget {
             ])
               Chip(
                 label: label,
-                isSelected: isRate == input.isRate,
+                isSelected: !input.isNone && isRate == input.isRate,
                 onTap: () => _handleKind(isRate: isRate),
+              ),
+            if (hasNone)
+              Chip(
+                label: texts.scenarioNoIncome,
+                isSelected: input.isNone,
+                onTap: () => _handleKind(isRate: input.isRate, isNone: true),
               ),
           ],
         ),
@@ -83,27 +95,28 @@ class IncomeFields extends StatelessWidget {
             texts.incomeCautiousHint,
           ),
         ])
-          input.isRate
-              ? _RateFields(
-                  title: title,
-                  hint: hint,
-                  input: value,
-                  // One that is too large cannot be counted.
-                  each: codes[field] == DomainErrorCode.invalidPayload
-                      ? null
-                      : data?.amount(),
-                  error: errorOf(field),
-                  onChanged: onChanged,
-                )
-              : AmountField(
-                  label: amountLabel,
-                  hint: hint,
-                  controller: value.amount,
-                  currency: currency,
-                  error: errorOf(field),
-                  textInputAction: TextInputAction.next,
-                  onChanged: (_) => onChanged(),
-                ),
+          if (!input.isNone)
+            input.isRate
+                ? _RateFields(
+                    title: title,
+                    hint: hint,
+                    input: value,
+                    // One that is too large cannot be counted.
+                    each: codes[field] == DomainErrorCode.invalidPayload
+                        ? null
+                        : data?.amount(),
+                    error: errorOf(field),
+                    onChanged: onChanged,
+                  )
+                : AmountField(
+                    label: amountLabel,
+                    hint: hint,
+                    controller: value.amount,
+                    currency: currency,
+                    error: errorOf(field),
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => onChanged(),
+                  ),
       ],
     );
   }

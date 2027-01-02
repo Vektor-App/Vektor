@@ -6191,5 +6191,246 @@
         "type": "String"
       }
     }
+  },
+  "scenarios": "Scenarios",
+  "modulesScenariosText": "See the future with another income or expense",
+  "scenariosText": "Scenarios do not change the plan",
+  "scenariosOn": "{count, plural, =1{1 scenario is on} other{{count} scenarios are on}}",
+  "@scenariosOn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scenariosFull": "There are too many scenarios",
+  "scenariosFullText": "Delete one to add another.",
+  "scenarioEmpty": "What happens if you work less?",
+  "scenarioEmptyExample": "For example: an expected income of {income} instead of {was} from {date}.",
+  "@scenarioEmptyExample": {
+    "placeholders": {
+      "income": {
+        "type": "String"
+      },
+      "was": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "scenarioEmptyText": "You will see it over your forecast, and the plan stays as it is.",
+  "scenarioTry": "Try this example",
+  "scenarioExample": "Working less",
+  "scenarioNew": "New scenario",
+  "scenario": "Scenario",
+  "scenarioLine": "{what}: {content}, from {date}",
+  "@scenarioLine": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "content": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "scenarioLineOnce": "{what}: {content}, {date}",
+  "@scenarioLineOnce": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "content": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "scenarioLinesMore": "{count, plural, =1{1 more change} other{{count} more changes}}",
+  "@scenarioLinesMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scenarioFrom": "{what}, from {date}",
+  "@scenarioFrom": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "scenarioShort": "{name}: short by {amount} on {date}",
+  "@scenarioShort": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "scenarioShortUsual": "Even with usual income.",
+  "scenarioShortCautious": "If income is cautious.",
+  "scenarioOnlyShown": "Your plan and “can spend” do not change.",
+  "scenarioShowFeed": "Show in the feed",
+  "scenarioShown": "Shown in the feed",
+  "scenarioShownOf": "Shown in the feed: “{name}”",
+  "@scenarioShownOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scenarioTooLarge": "{name}: the amounts are too large to count",
+  "@scenarioTooLarge": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scenarioChanges": "Changes",
+  "scenarioAdd": "Add a change",
+  "scenarioAddIt": "Add the change",
+  "scenarioChangesMissing": "Add a change.",
+  "scenarioChangesFull": "A scenario has at most {count} changes.",
+  "@scenarioChangesFull": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scenarioDeleteChange": "Delete the change",
+  "scenarioSaveShow": "Save and show in the feed",
+  "scenarioSaved": "The scenario is saved",
+  "scenarioLeaveWarning": "The scenario may have been added already",
+  "scenarioGone": "The scenario is not there any more",
+  "scenarioGoneText": "It was deleted on another device, or something in it was.",
+  "scenarioSaveFirst": "Save your changes first.",
+  "scenarioTurnOnFirst": "Turn the scenario on first.",
+  "scenarioChangesLost": "Your changes will not be saved",
+  "scenarioChangesLostText": "The scenario stays as it was.",
+  "scenarioNotAdded": "The scenario is not added yet.",
+  "scenarioNotApplicable": "not applicable",
+  "scenarioItemGone": "deleted from the plan",
+  "scenarioIgnored": "{count, plural, =1{One change is ignored} other{{count} changes are ignored}}",
+  "@scenarioIgnored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scenarioIgnoredText": "{count, plural, =1{It is not counted in the feed and will not get into the plan.} other{They are not counted in the feed and will not get into the plan.}}",
+  "@scenarioIgnoredText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scenarioDelete": "Delete the scenario",
+  "scenarioDeleteTitle": "Delete the scenario?",
+  "scenarioDeleteText": "The plan stays as it is",
+  "scenarioDeleted": "The scenario is deleted",
+  "scenarioKind": "What changes?",
+  "scenarioIncomeText": "Another amount, rate or hours, or 0",
+  "scenarioNoIncome": "No income",
+  "scenarioExpense": "Extra expense",
+  "scenarioExpenseText": "Once or in every period",
+  "scenarioContribution": "Contribution",
+  "scenarioContributionText": "To a savings pot or the cushion",
+  "scenarioItem": "Something in the plan",
+  "scenarioItemText": "A payment, an event, everyday spending",
+  "scenarioInPlan": "{amount} in the plan",
+  "@scenarioInPlan": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "scenarioNoPots": "There is no cushion in the plan, and no savings pot without a date.",
+  "scenarioNoItems": "There are no payments, events or everyday spending in the plan.",
+  "scenarioWhat": "What",
+  "scenarioWhatMissing": "Choose what changes.",
+  "scenarioBecomes": "Becomes",
+  "scenarioZero": "0 means without it.",
+  "scenarioApply": "Apply scenario",
+  "scenarioApplyTitle": "Apply scenario?",
+  "scenarioApplyText": "The plan will change",
+  "scenarioApplyNothing": "There is nothing to apply.",
+  "scenarioChanged": "The scenario has changed, check the list",
+  "scenarioCheckFirst": "Check the list first.",
+  "scenarioChecked": "The list is right",
+  "scenarioClosed": "“{what}” begins in a closed period. Change or delete it in the scenario.",
+  "@scenarioClosed": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "scenarioOpenChange": "Open the change",
+  "scenarioClosedFirst": "Change the scenario first.",
+  "scenarioApplying": "Applying",
+  "scenarioApplied": "The plan is changed, the scenario is off",
+  "scenarioKeep": "Keep it as a scenario",
+  "scenarioIsOff": "The scenario is off",
+  "scenarioIsOffText": "It was applied or turned off on another device.",
+  "scenarioWith": "with the scenario",
+  "scenarioTurnOff": "Turn off",
+  "scenarioTurnOffOf": "Turn off “{name}”",
+  "@scenarioTurnOffOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scenarioChart": "{name}: usual {usual}, cautious {cautious} on {date}.",
+  "@scenarioChart": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "usual": {
+        "type": "String"
+      },
+      "cautious": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "scenarioGoals": "Goals with the scenario",
+  "scenarioSame": "no change: {dates}",
+  "@scenarioSame": {
+    "placeholders": {
+      "dates": {
+        "type": "String"
+      }
+    }
   }
 }

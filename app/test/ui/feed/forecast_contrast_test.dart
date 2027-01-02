@@ -9,6 +9,7 @@ import 'package:vektor_app/src/ui/payout/payout_screen.dart';
 import '../../support/app_harness.dart';
 import '../../support/contrast.dart';
 import '../../support/forecast.dart';
+import '../../support/scenarios.dart';
 
 /// A file of its own, without the real letters: the guideline takes the most
 /// frequent dark colour for that of the text, and in thin letters that can be
@@ -104,7 +105,10 @@ void main() {
     ) async {
       app.server
         ..addAccount('Card', minor: 98020)
-        ..editFeed = (feed) => withForecast(feed, cautious: 2100, zeroFrom: 9);
+        ..editFeed = (feed) => withLayers(
+          withForecast(feed, cautious: 2100, zeroFrom: 9),
+          {'00000000-0000-4000-b006-000000000000': (name: 'Flat', takes: 500)},
+        );
       await app.show(
         size: size,
         textScale: textScale,

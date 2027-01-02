@@ -27,6 +27,7 @@ class PayoutRoad extends StatefulWidget {
     required this.today,
     required this.isDelayed,
     required this.onOpen,
+    this.layers = const [],
     super.key,
   });
 
@@ -42,6 +43,9 @@ class PayoutRoad extends StatefulWidget {
 
   /// Opens the page of a payout.
   final ValueChanged<PayoutView> onOpen;
+
+  /// Of the scenarios that are on. They change nothing else here (AC-203).
+  final List<ScenarioLayer> layers;
 
   @override
   State<PayoutRoad> createState() => _PayoutRoadState();
@@ -65,7 +69,8 @@ class _PayoutRoadState extends State<PayoutRoad> {
   Widget build(BuildContext context) {
     final texts = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final PayoutRoad(:payouts, :plan, :today, :isDelayed, :onOpen) = widget;
+    final PayoutRoad(:payouts, :plan, :today, :isDelayed, :onOpen, :layers) =
+        widget;
     final style = textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w700);
     final days = [
       for (final PayoutView(:expectedDate) in payouts)
@@ -88,7 +93,11 @@ class _PayoutRoadState extends State<PayoutRoad> {
           context,
           width: constraints.maxWidth - _nodeSize - _Stop.sides - _Stop.arrow,
           labels: days,
-          corridors: payouts.map((payout) => payout.freeBalance),
+          corridors: [
+            for (final payout in payouts) payout.freeBalance,
+            for (final layer in layers)
+              for (final payout in layer.payouts) payout.freeBalance,
+          ],
           style: style,
         );
 
@@ -121,6 +130,17 @@ class _PayoutRoadState extends State<PayoutRoad> {
                 day: days[i],
                 column: column,
                 style: style,
+                layers: [
+                  for (final layer in layers)
+                    for (final LayerPayout(:k, :freeBalance) in layer.payouts)
+                      if (k == i + 1)
+                        (
+                          name: layers.length == 1
+                              ? texts.scenarioWith
+                              : layer.name,
+                          freeBalance: freeBalance,
+                        ),
+                ],
                 isDelayed: isDelayed && i == 0,
                 isJoined: shown.contains(i + 1),
                 isOpen: (i == 0) != _toggled.contains(payouts[i].expectedDate),
@@ -186,6 +206,7 @@ class _Stop extends StatelessWidget {
     required this.day,
     required this.column,
     required this.style,
+    required this.layers,
     required this.isDelayed,
     required this.isJoined,
     required this.isOpen,
@@ -206,6 +227,9 @@ class _Stop extends StatelessWidget {
   /// From `corridorColumn`.
   final double? column;
   final TextStyle style;
+
+  /// With each scenario that is on.
+  final List<({String name, Corridor freeBalance})> layers;
   final bool isDelayed;
 
   /// To the next one.
@@ -275,6 +299,14 @@ class _Stop extends StatelessWidget {
                                 style: style,
                                 isShort: short != null,
                               ),
+                              for (final (:name, :freeBalance) in layers)
+                                CorridorLine(
+                                  label: name,
+                                  corridor: freeBalance,
+                                  column: column,
+                                  style: textTheme.bodyMedium!,
+                                  color: AppColors.of(context).warn,
+                                ),
                               // A label is always whole.
                               if (isDelayed)
                                 FittedBox(

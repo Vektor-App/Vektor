@@ -23,6 +23,7 @@ import 'plan_row.dart';
 import 'reserve_entry.dart';
 import 'review_item.dart';
 import 'savings_event.dart';
+import 'scenario.dart';
 import 'settings.dart';
 import 'shared_record.dart';
 import 'template_row.dart';
@@ -358,6 +359,18 @@ class UserData {
             final byMoment = b.at.compareTo(a.at);
 
             return byMoment == 0 ? b.id.compareTo(a.id) : byMoment;
+          }),
+      );
+
+  /// Also while their module is off, by name.
+  late final Stream<List<Scenario>> scenarios = _db
+      .watchRows(_db.scenarios, readScenario)
+      .map(
+        (scenarios) => [...scenarios]
+          ..sort((a, b) {
+            final byName = nameKey(a.name).compareTo(nameKey(b.name));
+
+            return byName == 0 ? a.id.compareTo(b.id) : byName;
           }),
       );
 
@@ -733,6 +746,7 @@ class UserData {
     DeleteSettlement() ||
     DeleteTransaction() ||
     DeletePlanItem() ||
+    DeleteScenario() ||
     DeleteTemplate() ||
     DeleteTransferRule() => code == DomainErrorCode.notFound,
     // Not found can be what it was for.

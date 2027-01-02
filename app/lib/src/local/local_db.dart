@@ -110,6 +110,9 @@ class Settlements extends ReplicaTable {}
 @UseRowClass(ReplicaRow)
 class SharedHistory extends ReplicaTable {}
 
+@UseRowClass(ReplicaRow)
+class Scenarios extends ReplicaTable {}
+
 /// At most one row: the last feed of the server.
 @DataClassName('FeedRow')
 class FeedCache extends Table {
@@ -271,6 +274,7 @@ const _start = (rev: 0, lastSyncAt: null);
     SharedExpenses,
     Settlements,
     SharedHistory,
+    Scenarios,
     FeedCache,
     SyncState,
     DataOwner,
@@ -349,6 +353,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
       sharedExpenses,
       settlements,
       sharedHistory,
+      scenarios,
     ])
       table.actualTableName: table,
   };
@@ -364,7 +369,7 @@ class LocalDb extends _$LocalDb implements ReplicaStore {
   var _isEmptied = false;
 
   @override
-  int get schemaVersion => 22;
+  int get schemaVersion => 23;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

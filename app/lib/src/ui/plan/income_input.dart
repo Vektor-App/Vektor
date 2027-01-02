@@ -33,8 +33,17 @@ class IncomeInput {
   final cautious = IncomeValueInput();
   var isRate = false;
 
+  /// Both are 0, whatever is typed.
+  var isNone = false;
+
   /// Null while a field is empty.
   ExpectedIncome? read(Currency currency) {
+    if (isNone) {
+      final none = IncomeAmount(Money(0, currency));
+
+      return ExpectedIncome(usual: none, cautious: none);
+    }
+
     final usualValue = usual._read(currency, isRate: isRate);
     final cautiousValue = cautious._read(currency, isRate: isRate);
 

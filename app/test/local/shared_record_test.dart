@@ -38,6 +38,17 @@ void main() {
     expect(readSettlement(settlement).purpose, isA<Settlement>());
   });
 
+  test('AC-205: a row of an older server says nothing of another currency', () {
+    for (final (said, isOther) in [(true, true), (false, false)]) {
+      final row = {'is_other_currency': said};
+
+      expect(readSharedExpense({...expense, ...row}).isOtherCurrency, isOther);
+      expect(readSettlement({...settlement, ...row}).isOtherCurrency, isOther);
+    }
+    expect(readSharedExpense(expense).isOtherCurrency, isFalse);
+    expect(readSettlement(settlement).isOtherCurrency, isFalse);
+  });
+
   test('a text that was taken away is a change, one that was not is none', () {
     final read = readSharedChange({
       ...change,

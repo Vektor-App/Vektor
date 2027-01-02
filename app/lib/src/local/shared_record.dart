@@ -12,6 +12,7 @@ class SharedRecord {
     required this.shares,
     required this.whatFor,
     required this.isDeleted,
+    required this.isOtherCurrency,
   });
 
   final String id;
@@ -30,6 +31,10 @@ class SharedRecord {
 
   /// It stays in the ledger, and is not counted.
   final bool isDeleted;
+
+  /// The own money went from an account in another currency, or came to one. Only
+  /// this user knows it.
+  final bool isOtherCurrency;
 
   bool get isSettlement => shares == null;
 
@@ -70,6 +75,8 @@ SharedRecord _readRecord(
       shares: shares,
       whatFor: whatFor,
       isDeleted: isDeleted,
+      // Not in a row of an older server.
+      isOtherCurrency: json['is_other_currency'] == true,
     ),
   _ => throw const FormatException('Not a record of a ledger'),
 };

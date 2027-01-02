@@ -15,10 +15,12 @@ class AccountChoice extends StatelessWidget {
     required this.error,
     required this.onChanged,
     this.noneNote,
+    this.other,
     super.key,
   });
 
   static const _none = '';
+  static const _other = 'other';
 
   final String label;
   final List<Account> accounts;
@@ -32,6 +34,11 @@ class AccountChoice extends StatelessWidget {
   /// changes.
   final String? noneNote;
 
+  /// An account that is not one of the [accounts]. While it is chosen, [value] is
+  /// null. Null: it is not offered.
+  final ({String label, String note, bool isChosen, VoidCallback onChosen})?
+  other;
+
   Future<void> _handleTap(BuildContext context) async {
     final texts = AppLocalizations.of(context);
     final byId = {for (final account in accounts) account.id: account};
@@ -39,21 +46,32 @@ class AccountChoice extends StatelessWidget {
       MaterialPageRoute<String>(
         builder: (_) => ChoiceScreen(
           title: label,
-          values: [...byId.keys, _none],
-          selected: value?.id ?? _none,
+          values: [...byId.keys, _none, if (other != null) _other],
+          selected: value?.id ?? (_isOther ? _other : _none),
           hasSearch: false,
-          labelOf: (id) => byId[id]?.name ?? texts.debtNoAccount,
+          labelOf: (id) => id == _other
+              ? other!.label
+              : byId[id]?.name ?? texts.debtNoAccount,
           noteOf: (_, id) => switch (byId[id]?.type) {
             AccountType.everyday => texts.accountEverydayNote,
             AccountType.savings => texts.accountSavingsNote,
+            null when id == _other => other!.note,
             null => noneNote ?? texts.debtNoAccountNote,
           },
         ),
       ),
     );
 
-    if (chosen != null && context.mounted) onChanged(byId[chosen]);
+    if (chosen == null || !context.mounted) return;
+
+    if (chosen == _other) {
+      other!.onChosen();
+    } else {
+      onChanged(byId[chosen]);
+    }
   }
+
+  bool get _isOther => other?.isChosen ?? false;
 
   @override
   Widget build(BuildContext context) {
@@ -61,8 +79,12 @@ class AccountChoice extends StatelessWidget {
 
     return LabeledField.choice(
       label: label,
-      value: value?.name ?? texts.debtNoAccount,
-      hint: value == null ? noneNote ?? texts.debtNoAccountNote : null,
+      value: _isOther ? other!.label : value?.name ?? texts.debtNoAccount,
+      hint: _isOther
+          ? other!.note
+          : value == null
+          ? noneNote ?? texts.debtNoAccountNote
+          : null,
       error: error,
       onTap: () => _handleTap(context),
     );

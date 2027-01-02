@@ -112,13 +112,17 @@ class LedgerData {
     (item) => item.isWaiting && item.purpose?.sharedRecordId == recordId,
   );
 
+  /// Whether a transaction of this user is the money of it, or may be.
+  bool hasTransaction(String recordId) =>
+      transactionOf(recordId) != null || _isAwaited(recordId);
+
   /// Whether a transaction of this user can be linked to it.
   bool isFree(SharedRecord record) =>
       !record.isDeleted &&
+      !record.isOtherCurrency &&
       pair(record.pairId)?.status == PairStatus.active &&
       (record.isSettlement || record.payer == Payer.me) &&
-      transactionOf(record.id) == null &&
-      !_isAwaited(record.id);
+      !hasTransaction(record.id);
 
   /// What the other one has done to the record of [transaction], so that nobody
   /// has said what that was any more. Null: it is not so, or this user has said

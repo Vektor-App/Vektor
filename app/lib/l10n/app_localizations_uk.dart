@@ -8709,4 +8709,330 @@ class AppLocalizationsUk extends AppLocalizations {
   String ledgerEffectAmountDay(String amount, String day, String name) {
     return 'День і сума запису у спільному обліку стануть такими: $day, $amount. $name побачить зміну.';
   }
+
+  @override
+  String get scenarios => 'Сценарії';
+
+  @override
+  String get modulesScenariosText => 'Майбутнє з іншим доходом або витратою';
+
+  @override
+  String get scenariosText => 'Сценарії не змінюють план';
+
+  @override
+  String scenariosOn(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count сценарію увімкнено',
+      many: '$count сценаріїв увімкнено',
+      few: '$count сценарії увімкнено',
+      one: '$count сценарій увімкнено',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scenariosFull => 'Сценаріїв забагато';
+
+  @override
+  String get scenariosFullText => 'Видаліть один, щоб додати інший.';
+
+  @override
+  String get scenarioEmpty => 'Що буде, якщо працювати менше?';
+
+  @override
+  String scenarioEmptyExample(String income, String was, String date) {
+    return 'Наприклад, очікуваний дохід з $date не $was, а $income.';
+  }
+
+  @override
+  String get scenarioEmptyText =>
+      'Ви побачите це поверх прогнозу, а план не зміниться.';
+
+  @override
+  String get scenarioTry => 'Спробувати приклад';
+
+  @override
+  String get scenarioExample => 'Менше роботи';
+
+  @override
+  String get scenarioNew => 'Новий сценарій';
+
+  @override
+  String get scenario => 'Сценарій';
+
+  @override
+  String scenarioLine(String what, String content, String date) {
+    return '$what: $content, з $date';
+  }
+
+  @override
+  String scenarioLineOnce(String what, String content, String date) {
+    return '$what: $content, $date';
+  }
+
+  @override
+  String scenarioLinesMore(int count) {
+    return 'Ще змін: $count';
+  }
+
+  @override
+  String scenarioFrom(String what, String date) {
+    return '$what, з $date';
+  }
+
+  @override
+  String scenarioShort(String name, String amount, String date) {
+    return '$name: $date забракне $amount';
+  }
+
+  @override
+  String get scenarioShortUsual => 'Навіть за звичайного доходу.';
+
+  @override
+  String get scenarioShortCautious => 'За обережного доходу.';
+
+  @override
+  String get scenarioOnlyShown => 'План і «можна витратити» не змінюються.';
+
+  @override
+  String get scenarioShowFeed => 'Показати у стрічці';
+
+  @override
+  String get scenarioShown => 'Показано у стрічці';
+
+  @override
+  String scenarioShownOf(String name) {
+    return 'Показано у стрічці: «$name»';
+  }
+
+  @override
+  String scenarioTooLarge(String name) {
+    return '$name: суми завеликі, їх не порахувати';
+  }
+
+  @override
+  String get scenarioChanges => 'Зміни';
+
+  @override
+  String get scenarioAdd => 'Додати зміну';
+
+  @override
+  String get scenarioAddIt => 'Додати зміну';
+
+  @override
+  String get scenarioChangesMissing => 'Додайте зміну.';
+
+  @override
+  String scenarioChangesFull(int count) {
+    return 'У сценарії не більше ніж $count змін.';
+  }
+
+  @override
+  String get scenarioDeleteChange => 'Видалити зміну';
+
+  @override
+  String get scenarioSaveShow => 'Зберегти й показати у стрічці';
+
+  @override
+  String get scenarioSaved => 'Сценарій збережено';
+
+  @override
+  String get scenarioLeaveWarning => 'Можливо, сценарій уже додано';
+
+  @override
+  String get scenarioGone => 'Цього сценарію більше немає';
+
+  @override
+  String get scenarioGoneText =>
+      'Його або щось із нього видалили на іншому пристрої.';
+
+  @override
+  String get scenarioSaveFirst => 'Спочатку збережіть зміни.';
+
+  @override
+  String get scenarioTurnOnFirst => 'Спочатку ввімкніть сценарій.';
+
+  @override
+  String get scenarioChangesLost => 'Зміни не збережуться';
+
+  @override
+  String get scenarioChangesLostText => 'Сценарій залишиться попереднім.';
+
+  @override
+  String get scenarioNotAdded => 'Сценарій ще не додано.';
+
+  @override
+  String get scenarioNotApplicable => 'незастосовно';
+
+  @override
+  String get scenarioItemGone => 'видалено з плану';
+
+  @override
+  String scenarioIgnored(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Не враховуються $count зміни',
+      many: 'Не враховуються $count змін',
+      few: 'Не враховуються $count зміни',
+      one: 'Не враховується $count зміна',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String scenarioIgnoredText(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'У стрічці їх немає, і до плану вони не потраплять.',
+      many: 'У стрічці їх немає, і до плану вони не потраплять.',
+      few: 'У стрічці їх немає, і до плану вони не потраплять.',
+      one: 'У стрічці її немає, і до плану вона не потрапить.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scenarioDelete => 'Видалити сценарій';
+
+  @override
+  String get scenarioDeleteTitle => 'Видалити сценарій?';
+
+  @override
+  String get scenarioDeleteText => 'План не зміниться';
+
+  @override
+  String get scenarioDeleted => 'Сценарій видалено';
+
+  @override
+  String get scenarioKind => 'Що зміниться?';
+
+  @override
+  String get scenarioIncomeText => 'Інша сума, ставка або години, або 0';
+
+  @override
+  String get scenarioNoIncome => 'Без доходу';
+
+  @override
+  String get scenarioExpense => 'Нова витрата';
+
+  @override
+  String get scenarioExpenseText => 'Один раз або щоперіоду';
+
+  @override
+  String get scenarioContribution => 'Внесок';
+
+  @override
+  String get scenarioContributionText => 'У скарбничку або подушку';
+
+  @override
+  String get scenarioItem => 'Щось у плані';
+
+  @override
+  String get scenarioItemText => 'Платіж, подія, повсякденні витрати';
+
+  @override
+  String scenarioInPlan(String amount) {
+    return 'У плані $amount';
+  }
+
+  @override
+  String get scenarioNoPots =>
+      'У плані немає ні подушки, ні скарбнички без дати.';
+
+  @override
+  String get scenarioNoItems =>
+      'У плані немає ні платежів, ні подій, ні повсякденних витрат.';
+
+  @override
+  String get scenarioWhat => 'Що';
+
+  @override
+  String get scenarioWhatMissing => 'Виберіть, що зміниться.';
+
+  @override
+  String get scenarioBecomes => 'Стане';
+
+  @override
+  String get scenarioZero => '0 — зовсім без цього.';
+
+  @override
+  String get scenarioApply => 'Застосувати сценарій';
+
+  @override
+  String get scenarioApplyTitle => 'Застосувати сценарій?';
+
+  @override
+  String get scenarioApplyText => 'План зміниться';
+
+  @override
+  String get scenarioApplyNothing => 'Застосовувати нічого.';
+
+  @override
+  String get scenarioChanged => 'Сценарій змінився, перевірте список';
+
+  @override
+  String get scenarioCheckFirst => 'Спочатку перевірте список.';
+
+  @override
+  String get scenarioChecked => 'Список правильний';
+
+  @override
+  String scenarioClosed(String what) {
+    return '«$what» починається в закритому періоді. Змініть або видаліть це у сценарії.';
+  }
+
+  @override
+  String get scenarioOpenChange => 'Відкрити зміну';
+
+  @override
+  String get scenarioClosedFirst => 'Спочатку змініть сценарій.';
+
+  @override
+  String get scenarioApplying => 'Застосовуємо';
+
+  @override
+  String get scenarioApplied => 'План змінено, сценарій вимкнено';
+
+  @override
+  String get scenarioKeep => 'Залишити сценарієм';
+
+  @override
+  String get scenarioIsOff => 'Сценарій вимкнено';
+
+  @override
+  String get scenarioIsOffText =>
+      'Його застосували або вимкнули на іншому пристрої.';
+
+  @override
+  String get scenarioWith => 'зі сценарієм';
+
+  @override
+  String get scenarioTurnOff => 'Вимкнути';
+
+  @override
+  String scenarioTurnOffOf(String name) {
+    return 'Вимкнути «$name»';
+  }
+
+  @override
+  String scenarioChart(
+    String name,
+    String usual,
+    String cautious,
+    String date,
+  ) {
+    return '$name: на $date звичайний $usual, обережний $cautious.';
+  }
+
+  @override
+  String get scenarioGoals => 'Цілі зі сценарієм';
+
+  @override
+  String scenarioSame(String dates) {
+    return 'без змін: $dates';
+  }
 }

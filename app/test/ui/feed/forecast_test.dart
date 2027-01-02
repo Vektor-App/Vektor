@@ -12,6 +12,8 @@ import 'package:vektor_app/src/ui/feed/payout_road.dart';
 import 'package:vektor_app/src/ui/payout/payout_screen.dart';
 import 'package:vektor_app/src/ui/pill.dart';
 import 'package:vektor_app/src/ui/plan/payout_setup_screen.dart';
+import 'package:vektor_app/src/ui/refusal_block.dart';
+import 'package:vektor_app/src/ui/scenarios/layers_legend.dart';
 import 'package:vektor_app/src/ui/palettes.dart';
 import 'package:vektor_app/src/ui/theme.dart';
 import 'package:vektor_core/vektor_core.dart';
@@ -20,6 +22,7 @@ import '../../support/app_harness.dart';
 import '../../support/broken_words.dart';
 import '../../support/columns.dart';
 import '../../support/forecast.dart';
+import '../../support/scenarios.dart';
 
 final _showAll = find.text('Show all\u00A012');
 
@@ -376,6 +379,145 @@ void main() {
       expect(find.textContaining('Short by'), findsNothing);
       expect(find.textContaining('runs out'), findsNothing);
     });
+  });
+
+  testApp(
+    'S-8e a scenario with a later shortfall does not change which payouts are '
+    'shown',
+    (tester, app) async {
+      const id = '00000000-0000-4000-b006-000000000000';
+      await openFeed(app);
+      final road = find.byType(PayoutRoad);
+      List<String> days() => [
+        for (final text in tester.widgetList<Text>(
+          find.descendant(of: road, matching: find.byType(Text)),
+        ))
+          if (RegExp(r'^[A-Z][a-z]{2} 15$').hasMatch(text.data ?? ''))
+            text.data!,
+      ];
+      expect(days(), ['Jan 15', 'Feb 15', 'Mar 15']);
+
+      app.server
+        ..editFeed = ((feed) => withLayers(withForecast(feed), {
+          id: (name: 'Less work', takes: 530),
+        }))
+        ..change();
+      await app.waitFor(find.text('Less work'));
+
+      // The payout 5 is the first short one, with usual income.
+      expect(find.text('Less work: short by 59.80 on May 15'), findsOneWidget);
+      expect(days(), ['Jan 15', 'Feb 15', 'Mar 15']);
+      expect(_showAll, findsOneWidget);
+      // What is counted from the plan is still there, in its own colours.
+      expect(find.text('1,330.20'), findsOneWidget);
+      expect(find.text('270.20'), findsOneWidget);
+      expect(find.text('with the scenario'), findsNWidgets(3));
+      expect(find.textContaining('630.20'), findsNothing);
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'to 730\.20\. .*Less work.* -829\.80.* -5,629\.80.* Dec 15'),
+        ),
+        findsOneWidget,
+      );
+
+      await app.tap(_showAll);
+      expect(days(), hasLength(12));
+      expect(find.text('with the scenario'), findsNWidgets(12));
+    },
+  );
+
+  testApp('each of two scenarios has a number, a name in the road and a '
+      'switch', (tester, app) async {
+    final server = app.server;
+    final ids = [
+      for (final name in ['Less work', 'New flat'])
+        server.addScenario(name, [lessIncome()], isOn: true),
+    ];
+    await openFeed(app, edit: withScenarios(app));
+
+    // In the legend and at each shown payout.
+    for (final name in ['Less work', 'New flat']) {
+      expect(find.text(name), findsNWidgets(1 + 3));
+    }
+    expect(find.text('with the scenario'), findsNothing);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+
+    server.commandRefusal = ('busy', const {});
+    await app.tap(find.bySemanticsLabel('Turn off “New flat”'));
+    await app.waitFor(find.byType(RefusalBlock));
+    expect(find.text('New flat'), findsNWidgets(4));
+
+    server.commandRefusal = null;
+    await app.tap(find.bySemanticsLabel('Turn off “New flat”'));
+    await app.waitUntil(() => find.text('New flat').evaluate().isEmpty);
+    expect(server.applied.single['payload'], {'id': ids[1], 'enabled': false});
+    expect(find.byType(RefusalBlock), findsNothing);
+    expect(find.text('with the scenario'), findsNWidgets(3));
+  });
+
+  testApp('"Turn off" stands with the name of its scenario', (
+    tester,
+    app,
+  ) async {
+    const long = 'Move to another city with a long name';
+    for (final name in ['Less work', long]) {
+      app.server.addScenario(name, [lessIncome()], isOn: true);
+    }
+    await openFeed(app, edit: withScenarios(app));
+    Rect name(String name) => tester.getRect(
+      find.descendant(of: find.byType(LayersLegend), matching: find.text(name)),
+    );
+    Rect turnOff(String name) =>
+        tester.getRect(find.bySemanticsLabel('Turn off “$name”'));
+
+    // By name: "Less work" is the first one.
+    expect(
+      turnOff('Less work').center.dy,
+      moreOrLessEquals(name('Less work').center.dy, epsilon: 2),
+    );
+    // There is no room next to it.
+    expect(turnOff(long).top, greaterThanOrEqualTo(name(long).bottom));
+    expect(name(long).top, greaterThan(turnOff('Less work').bottom));
+    expect(
+      tester
+          .getRect(
+            find.descendant(
+              of: find.byType(LayersLegend),
+              matching: find.byType(Divider),
+            ),
+          )
+          .center
+          .dy,
+      inInclusiveRange(turnOff('Less work').bottom, name(long).top),
+    );
+  });
+
+  testApp('a scenario whose sums are out of range says so', (
+    tester,
+    app,
+  ) async {
+    await openFeed(
+      app,
+      edit: (feed) => FeedView(
+        rev: feed.rev,
+        computedFor: feed.computedFor,
+        current: withForecast(feed).current,
+        canSpend: withForecast(feed).canSpend,
+        payouts: withForecast(feed).payouts,
+        layers: const [
+          ScenarioLayer(
+            scenarioId: '00000000-0000-4000-b006-000000000000',
+            name: 'Lottery',
+            payouts: [],
+          ),
+        ],
+      ),
+    );
+
+    expect(find.textContaining('Lottery'), findsNWidgets(2));
+    expect(find.text('with the scenario'), findsNothing);
+    expect(find.text('Turn off'), findsOneWidget);
   });
 
   testApp('the chart says its numbers to a screen reader', (tester, app) async {

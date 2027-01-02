@@ -83,6 +83,9 @@ class Settings {
   /// With other users of the server (UC-22).
   bool get hasSharedExpenses => modules.contains(Module.sharedExpenses);
 
+  /// What if something in the plan changes (UC-19).
+  bool get hasScenarios => modules.contains(Module.scenarios);
+
   /// Null while its module is off.
   ({Currency currency, Money? threshold})? get second => hasSecondCurrency
       ? (currency: secondCurrency!, threshold: secondThreshold)

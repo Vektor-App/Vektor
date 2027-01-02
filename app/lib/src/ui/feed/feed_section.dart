@@ -34,6 +34,8 @@ import '../history/transaction_screen.dart';
 import '../savings/by_rule.dart';
 import '../savings/pot_screen.dart';
 import '../savings/savings_text.dart';
+import '../scenarios/layer_goals.dart';
+import '../scenarios/layers_legend.dart';
 import '../section.dart';
 import '../sun_block.dart';
 import '../theme.dart';
@@ -229,7 +231,8 @@ class FeedSection extends StatelessWidget {
           );
         }
 
-        final FeedView(:canSpend, :current, :payouts, :provisional) = feed;
+        final FeedView(:canSpend, :current, :payouts, :provisional, :layers) =
+            feed;
         final today = dayOf(now);
         final day = PayoutDay.of(canSpend, today);
 
@@ -380,6 +383,10 @@ class FeedSection extends StatelessWidget {
                 payouts: payouts,
                 today: today,
                 isProvisional: provisional,
+                layers: layers,
+                legend: layers.isEmpty
+                    ? null
+                    : LayersLegend(data: data, layers: layers),
                 onSetLine: feed.warnings.any((warning) => warning is LineNotSet)
                     ? () => openLineForm(
                         context,
@@ -390,6 +397,20 @@ class FeedSection extends StatelessWidget {
                       )
                     : null,
               );
+        final goals = [
+          for (final layer in layers)
+            if (layer.goalDates.any(
+              (dates) => savings[dates.target]?.forecast != null,
+            ))
+              LayerGoals(
+                key: ValueKey(layer.scenarioId),
+                layer: layer,
+                isOnly: layers.length == 1,
+                savings: savings,
+                plan: items,
+                today: today,
+              ),
+        ];
         final balancesOf = {
           for (final balance in current.balances) balance.accountId: balance,
         };
@@ -506,6 +527,7 @@ class FeedSection extends StatelessWidget {
             : PayoutRoad(
                 payouts: payouts,
                 plan: items,
+                layers: layers,
                 today: today,
                 isDelayed: day == PayoutDay.delayed,
                 onOpen: (payout) => open(
@@ -527,7 +549,15 @@ class FeedSection extends StatelessWidget {
         );
 
         return Section(
-          children: [...top, forecast, balances, ?secondBalances, ?road, links],
+          children: [
+            ...top,
+            forecast,
+            ...goals,
+            balances,
+            ?secondBalances,
+            ?road,
+            links,
+          ],
         );
       },
     );

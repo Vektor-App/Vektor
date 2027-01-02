@@ -8673,4 +8673,329 @@ class AppLocalizationsRu extends AppLocalizations {
   String ledgerEffectAmountDay(String amount, String day, String name) {
     return 'Запись в общем учёте станет $amount от $day, $name увидит изменение.';
   }
+
+  @override
+  String get scenarios => 'Сценарии';
+
+  @override
+  String get modulesScenariosText => 'Будущее с другим доходом или расходом';
+
+  @override
+  String get scenariosText => 'Сценарии не меняют план';
+
+  @override
+  String scenariosOn(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count сценария включены',
+      many: '$count сценариев включены',
+      few: '$count сценария включены',
+      one: '$count сценарий включён',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scenariosFull => 'Сценариев слишком много';
+
+  @override
+  String get scenariosFullText => 'Удалите один, чтобы добавить другой.';
+
+  @override
+  String get scenarioEmpty => 'Что будет, если работать меньше?';
+
+  @override
+  String scenarioEmptyExample(String income, String was, String date) {
+    return 'Например, ожидаемый доход с $date не $was, а $income.';
+  }
+
+  @override
+  String get scenarioEmptyText =>
+      'Вы увидите это поверх прогноза, а план не изменится.';
+
+  @override
+  String get scenarioTry => 'Попробовать пример';
+
+  @override
+  String get scenarioExample => 'Меньше работы';
+
+  @override
+  String get scenarioNew => 'Новый сценарий';
+
+  @override
+  String get scenario => 'Сценарий';
+
+  @override
+  String scenarioLine(String what, String content, String date) {
+    return '$what: $content, с $date';
+  }
+
+  @override
+  String scenarioLineOnce(String what, String content, String date) {
+    return '$what: $content, $date';
+  }
+
+  @override
+  String scenarioLinesMore(int count) {
+    return 'Ещё изменений: $count';
+  }
+
+  @override
+  String scenarioFrom(String what, String date) {
+    return '$what, с $date';
+  }
+
+  @override
+  String scenarioShort(String name, String amount, String date) {
+    return '$name: $date не хватит $amount';
+  }
+
+  @override
+  String get scenarioShortUsual => 'Даже при обычном доходе.';
+
+  @override
+  String get scenarioShortCautious => 'При осторожном доходе.';
+
+  @override
+  String get scenarioOnlyShown => 'План и «можно потратить» не меняются.';
+
+  @override
+  String get scenarioShowFeed => 'Показать в ленте';
+
+  @override
+  String get scenarioShown => 'Показан в ленте';
+
+  @override
+  String scenarioShownOf(String name) {
+    return 'Показан в ленте: «$name»';
+  }
+
+  @override
+  String scenarioTooLarge(String name) {
+    return '$name: суммы слишком большие, их не посчитать';
+  }
+
+  @override
+  String get scenarioChanges => 'Изменения';
+
+  @override
+  String get scenarioAdd => 'Добавить изменение';
+
+  @override
+  String get scenarioAddIt => 'Добавить изменение';
+
+  @override
+  String get scenarioChangesMissing => 'Добавьте изменение.';
+
+  @override
+  String scenarioChangesFull(int count) {
+    return 'В сценарии не больше $count изменений.';
+  }
+
+  @override
+  String get scenarioDeleteChange => 'Удалить изменение';
+
+  @override
+  String get scenarioSaveShow => 'Сохранить и показать в ленте';
+
+  @override
+  String get scenarioSaved => 'Сценарий сохранён';
+
+  @override
+  String get scenarioLeaveWarning => 'Возможно, сценарий уже добавлен';
+
+  @override
+  String get scenarioGone => 'Этого сценария больше нет';
+
+  @override
+  String get scenarioGoneText =>
+      'Его или что-то из него удалили на другом устройстве.';
+
+  @override
+  String get scenarioSaveFirst => 'Сначала сохраните изменения.';
+
+  @override
+  String get scenarioTurnOnFirst => 'Сначала включите сценарий.';
+
+  @override
+  String get scenarioChangesLost => 'Изменения не сохранятся';
+
+  @override
+  String get scenarioChangesLostText => 'Сценарий останется прежним.';
+
+  @override
+  String get scenarioNotAdded => 'Сценарий ещё не добавлен.';
+
+  @override
+  String get scenarioNotApplicable => 'неприменимо';
+
+  @override
+  String get scenarioItemGone => 'удалено из плана';
+
+  @override
+  String scenarioIgnored(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Не учитываются $count изменения',
+      many: 'Не учитываются $count изменений',
+      few: 'Не учитываются $count изменения',
+      one: 'Не учитывается $count изменение',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String scenarioIgnoredText(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'В ленте их нет, и в план они не попадут.',
+      many: 'В ленте их нет, и в план они не попадут.',
+      few: 'В ленте их нет, и в план они не попадут.',
+      one: 'В ленте этого нет, и в план это не попадёт.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scenarioDelete => 'Удалить сценарий';
+
+  @override
+  String get scenarioDeleteTitle => 'Удалить сценарий?';
+
+  @override
+  String get scenarioDeleteText => 'План не изменится';
+
+  @override
+  String get scenarioDeleted => 'Сценарий удалён';
+
+  @override
+  String get scenarioKind => 'Что изменится?';
+
+  @override
+  String get scenarioIncomeText => 'Другая сумма, ставка или часы, или 0';
+
+  @override
+  String get scenarioNoIncome => 'Без дохода';
+
+  @override
+  String get scenarioExpense => 'Новый расход';
+
+  @override
+  String get scenarioExpenseText => 'Один раз или каждый период';
+
+  @override
+  String get scenarioContribution => 'Взнос';
+
+  @override
+  String get scenarioContributionText => 'В копилку или подушку';
+
+  @override
+  String get scenarioItem => 'Что-то в плане';
+
+  @override
+  String get scenarioItemText => 'Платёж, событие, повседневные траты';
+
+  @override
+  String scenarioInPlan(String amount) {
+    return 'В плане $amount';
+  }
+
+  @override
+  String get scenarioNoPots => 'В плане нет ни подушки, ни копилки без даты.';
+
+  @override
+  String get scenarioNoItems =>
+      'В плане нет ни платежей, ни событий, ни повседневных трат.';
+
+  @override
+  String get scenarioWhat => 'Что';
+
+  @override
+  String get scenarioWhatMissing => 'Выберите, что изменится.';
+
+  @override
+  String get scenarioBecomes => 'Станет';
+
+  @override
+  String get scenarioZero => '0 — совсем без этого.';
+
+  @override
+  String get scenarioApply => 'Применить сценарий';
+
+  @override
+  String get scenarioApplyTitle => 'Применить сценарий?';
+
+  @override
+  String get scenarioApplyText => 'План изменится';
+
+  @override
+  String get scenarioApplyNothing => 'Применять нечего.';
+
+  @override
+  String get scenarioChanged => 'Сценарий изменился, проверьте список';
+
+  @override
+  String get scenarioCheckFirst => 'Сначала проверьте список.';
+
+  @override
+  String get scenarioChecked => 'Список верный';
+
+  @override
+  String scenarioClosed(String what) {
+    return '«$what» начинается в закрытом периоде. Измените или удалите это в сценарии.';
+  }
+
+  @override
+  String get scenarioOpenChange => 'Открыть изменение';
+
+  @override
+  String get scenarioClosedFirst => 'Сначала измените сценарий.';
+
+  @override
+  String get scenarioApplying => 'Применяем';
+
+  @override
+  String get scenarioApplied => 'План изменён, сценарий выключен';
+
+  @override
+  String get scenarioKeep => 'Оставить сценарием';
+
+  @override
+  String get scenarioIsOff => 'Сценарий выключен';
+
+  @override
+  String get scenarioIsOffText =>
+      'Его применили или выключили на другом устройстве.';
+
+  @override
+  String get scenarioWith => 'со сценарием';
+
+  @override
+  String get scenarioTurnOff => 'Выключить';
+
+  @override
+  String scenarioTurnOffOf(String name) {
+    return 'Выключить «$name»';
+  }
+
+  @override
+  String scenarioChart(
+    String name,
+    String usual,
+    String cautious,
+    String date,
+  ) {
+    return '$name: на $date обычный $usual, осторожный $cautious.';
+  }
+
+  @override
+  String get scenarioGoals => 'Цели со сценарием';
+
+  @override
+  String scenarioSame(String dates) {
+    return 'без изменений: $dates';
+  }
 }

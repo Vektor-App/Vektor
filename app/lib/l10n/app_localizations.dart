@@ -13912,6 +13912,522 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The record in the shared ledger becomes {amount}, {day}: {name} will see the change.'**
   String ledgerEffectAmountDay(String amount, String day, String name);
+
+  /// No description provided for @scenarios.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenarios'**
+  String get scenarios;
+
+  /// No description provided for @modulesScenariosText.
+  ///
+  /// In en, this message translates to:
+  /// **'See the future with another income or expense'**
+  String get modulesScenariosText;
+
+  /// No description provided for @scenariosText.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenarios do not change the plan'**
+  String get scenariosText;
+
+  /// No description provided for @scenariosOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 scenario is on} other{{count} scenarios are on}}'**
+  String scenariosOn(int count);
+
+  /// No description provided for @scenariosFull.
+  ///
+  /// In en, this message translates to:
+  /// **'There are too many scenarios'**
+  String get scenariosFull;
+
+  /// No description provided for @scenariosFullText.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete one to add another.'**
+  String get scenariosFullText;
+
+  /// No description provided for @scenarioEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'What happens if you work less?'**
+  String get scenarioEmpty;
+
+  /// No description provided for @scenarioEmptyExample.
+  ///
+  /// In en, this message translates to:
+  /// **'For example: an expected income of {income} instead of {was} from {date}.'**
+  String scenarioEmptyExample(String income, String was, String date);
+
+  /// No description provided for @scenarioEmptyText.
+  ///
+  /// In en, this message translates to:
+  /// **'You will see it over your forecast, and the plan stays as it is.'**
+  String get scenarioEmptyText;
+
+  /// No description provided for @scenarioTry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try this example'**
+  String get scenarioTry;
+
+  /// No description provided for @scenarioExample.
+  ///
+  /// In en, this message translates to:
+  /// **'Working less'**
+  String get scenarioExample;
+
+  /// No description provided for @scenarioNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New scenario'**
+  String get scenarioNew;
+
+  /// No description provided for @scenario.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenario'**
+  String get scenario;
+
+  /// No description provided for @scenarioLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{what}: {content}, from {date}'**
+  String scenarioLine(String what, String content, String date);
+
+  /// No description provided for @scenarioLineOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'{what}: {content}, {date}'**
+  String scenarioLineOnce(String what, String content, String date);
+
+  /// No description provided for @scenarioLinesMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more change} other{{count} more changes}}'**
+  String scenarioLinesMore(int count);
+
+  /// No description provided for @scenarioFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{what}, from {date}'**
+  String scenarioFrom(String what, String date);
+
+  /// No description provided for @scenarioShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: short by {amount} on {date}'**
+  String scenarioShort(String name, String amount, String date);
+
+  /// No description provided for @scenarioShortUsual.
+  ///
+  /// In en, this message translates to:
+  /// **'Even with usual income.'**
+  String get scenarioShortUsual;
+
+  /// No description provided for @scenarioShortCautious.
+  ///
+  /// In en, this message translates to:
+  /// **'If income is cautious.'**
+  String get scenarioShortCautious;
+
+  /// No description provided for @scenarioOnlyShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Your plan and “can spend” do not change.'**
+  String get scenarioOnlyShown;
+
+  /// No description provided for @scenarioShowFeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in the feed'**
+  String get scenarioShowFeed;
+
+  /// No description provided for @scenarioShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown in the feed'**
+  String get scenarioShown;
+
+  /// No description provided for @scenarioShownOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown in the feed: “{name}”'**
+  String scenarioShownOf(String name);
+
+  /// No description provided for @scenarioTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: the amounts are too large to count'**
+  String scenarioTooLarge(String name);
+
+  /// No description provided for @scenarioChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes'**
+  String get scenarioChanges;
+
+  /// No description provided for @scenarioAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a change'**
+  String get scenarioAdd;
+
+  /// No description provided for @scenarioAddIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the change'**
+  String get scenarioAddIt;
+
+  /// No description provided for @scenarioChangesMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a change.'**
+  String get scenarioChangesMissing;
+
+  /// No description provided for @scenarioChangesFull.
+  ///
+  /// In en, this message translates to:
+  /// **'A scenario has at most {count} changes.'**
+  String scenarioChangesFull(int count);
+
+  /// No description provided for @scenarioDeleteChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the change'**
+  String get scenarioDeleteChange;
+
+  /// No description provided for @scenarioSaveShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and show in the feed'**
+  String get scenarioSaveShow;
+
+  /// No description provided for @scenarioSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The scenario is saved'**
+  String get scenarioSaved;
+
+  /// No description provided for @scenarioLeaveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The scenario may have been added already'**
+  String get scenarioLeaveWarning;
+
+  /// No description provided for @scenarioGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The scenario is not there any more'**
+  String get scenarioGone;
+
+  /// No description provided for @scenarioGoneText.
+  ///
+  /// In en, this message translates to:
+  /// **'It was deleted on another device, or something in it was.'**
+  String get scenarioGoneText;
+
+  /// No description provided for @scenarioSaveFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your changes first.'**
+  String get scenarioSaveFirst;
+
+  /// No description provided for @scenarioTurnOnFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn the scenario on first.'**
+  String get scenarioTurnOnFirst;
+
+  /// No description provided for @scenarioChangesLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes will not be saved'**
+  String get scenarioChangesLost;
+
+  /// No description provided for @scenarioChangesLostText.
+  ///
+  /// In en, this message translates to:
+  /// **'The scenario stays as it was.'**
+  String get scenarioChangesLostText;
+
+  /// No description provided for @scenarioNotAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'The scenario is not added yet.'**
+  String get scenarioNotAdded;
+
+  /// No description provided for @scenarioNotApplicable.
+  ///
+  /// In en, this message translates to:
+  /// **'not applicable'**
+  String get scenarioNotApplicable;
+
+  /// No description provided for @scenarioItemGone.
+  ///
+  /// In en, this message translates to:
+  /// **'deleted from the plan'**
+  String get scenarioItemGone;
+
+  /// No description provided for @scenarioIgnored.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{One change is ignored} other{{count} changes are ignored}}'**
+  String scenarioIgnored(int count);
+
+  /// No description provided for @scenarioIgnoredText.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{It is not counted in the feed and will not get into the plan.} other{They are not counted in the feed and will not get into the plan.}}'**
+  String scenarioIgnoredText(int count);
+
+  /// No description provided for @scenarioDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the scenario'**
+  String get scenarioDelete;
+
+  /// No description provided for @scenarioDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the scenario?'**
+  String get scenarioDeleteTitle;
+
+  /// No description provided for @scenarioDeleteText.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan stays as it is'**
+  String get scenarioDeleteText;
+
+  /// No description provided for @scenarioDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The scenario is deleted'**
+  String get scenarioDeleted;
+
+  /// No description provided for @scenarioKind.
+  ///
+  /// In en, this message translates to:
+  /// **'What changes?'**
+  String get scenarioKind;
+
+  /// No description provided for @scenarioIncomeText.
+  ///
+  /// In en, this message translates to:
+  /// **'Another amount, rate or hours, or 0'**
+  String get scenarioIncomeText;
+
+  /// No description provided for @scenarioNoIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'No income'**
+  String get scenarioNoIncome;
+
+  /// No description provided for @scenarioExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra expense'**
+  String get scenarioExpense;
+
+  /// No description provided for @scenarioExpenseText.
+  ///
+  /// In en, this message translates to:
+  /// **'Once or in every period'**
+  String get scenarioExpenseText;
+
+  /// No description provided for @scenarioContribution.
+  ///
+  /// In en, this message translates to:
+  /// **'Contribution'**
+  String get scenarioContribution;
+
+  /// No description provided for @scenarioContributionText.
+  ///
+  /// In en, this message translates to:
+  /// **'To a savings pot or the cushion'**
+  String get scenarioContributionText;
+
+  /// No description provided for @scenarioItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Something in the plan'**
+  String get scenarioItem;
+
+  /// No description provided for @scenarioItemText.
+  ///
+  /// In en, this message translates to:
+  /// **'A payment, an event, everyday spending'**
+  String get scenarioItemText;
+
+  /// No description provided for @scenarioInPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} in the plan'**
+  String scenarioInPlan(String amount);
+
+  /// No description provided for @scenarioNoPots.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no cushion in the plan, and no savings pot without a date.'**
+  String get scenarioNoPots;
+
+  /// No description provided for @scenarioNoItems.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no payments, events or everyday spending in the plan.'**
+  String get scenarioNoItems;
+
+  /// No description provided for @scenarioWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'What'**
+  String get scenarioWhat;
+
+  /// No description provided for @scenarioWhatMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what changes.'**
+  String get scenarioWhatMissing;
+
+  /// No description provided for @scenarioBecomes.
+  ///
+  /// In en, this message translates to:
+  /// **'Becomes'**
+  String get scenarioBecomes;
+
+  /// No description provided for @scenarioZero.
+  ///
+  /// In en, this message translates to:
+  /// **'0 means without it.'**
+  String get scenarioZero;
+
+  /// No description provided for @scenarioApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply scenario'**
+  String get scenarioApply;
+
+  /// No description provided for @scenarioApplyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply scenario?'**
+  String get scenarioApplyTitle;
+
+  /// No description provided for @scenarioApplyText.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan will change'**
+  String get scenarioApplyText;
+
+  /// No description provided for @scenarioApplyNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing to apply.'**
+  String get scenarioApplyNothing;
+
+  /// No description provided for @scenarioChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The scenario has changed, check the list'**
+  String get scenarioChanged;
+
+  /// No description provided for @scenarioCheckFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the list first.'**
+  String get scenarioCheckFirst;
+
+  /// No description provided for @scenarioChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'The list is right'**
+  String get scenarioChecked;
+
+  /// No description provided for @scenarioClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'“{what}” begins in a closed period. Change or delete it in the scenario.'**
+  String scenarioClosed(String what);
+
+  /// No description provided for @scenarioOpenChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the change'**
+  String get scenarioOpenChange;
+
+  /// No description provided for @scenarioClosedFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the scenario first.'**
+  String get scenarioClosedFirst;
+
+  /// No description provided for @scenarioApplying.
+  ///
+  /// In en, this message translates to:
+  /// **'Applying'**
+  String get scenarioApplying;
+
+  /// No description provided for @scenarioApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan is changed, the scenario is off'**
+  String get scenarioApplied;
+
+  /// No description provided for @scenarioKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it as a scenario'**
+  String get scenarioKeep;
+
+  /// No description provided for @scenarioIsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'The scenario is off'**
+  String get scenarioIsOff;
+
+  /// No description provided for @scenarioIsOffText.
+  ///
+  /// In en, this message translates to:
+  /// **'It was applied or turned off on another device.'**
+  String get scenarioIsOffText;
+
+  /// No description provided for @scenarioWith.
+  ///
+  /// In en, this message translates to:
+  /// **'with the scenario'**
+  String get scenarioWith;
+
+  /// No description provided for @scenarioTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get scenarioTurnOff;
+
+  /// No description provided for @scenarioTurnOffOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off “{name}”'**
+  String scenarioTurnOffOf(String name);
+
+  /// No description provided for @scenarioChart.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: usual {usual}, cautious {cautious} on {date}.'**
+  String scenarioChart(String name, String usual, String cautious, String date);
+
+  /// No description provided for @scenarioGoals.
+  ///
+  /// In en, this message translates to:
+  /// **'Goals with the scenario'**
+  String get scenarioGoals;
+
+  /// No description provided for @scenarioSame.
+  ///
+  /// In en, this message translates to:
+  /// **'no change: {dates}'**
+  String scenarioSame(String dates);
 }
 
 class _AppLocalizationsDelegate

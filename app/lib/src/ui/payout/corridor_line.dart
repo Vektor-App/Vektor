@@ -16,6 +16,7 @@ class CorridorLine extends StatelessWidget {
     required this.column,
     required this.style,
     this.isShort = false,
+    this.color,
     this.semanticsLabel,
     super.key,
   });
@@ -30,6 +31,9 @@ class CorridorLine extends StatelessWidget {
   /// The cautious number is a shortfall to look at.
   final bool isShort;
 
+  /// Of the whole line, instead of the usual colours.
+  final Color? color;
+
   /// Instead of the [label].
   final String? semanticsLabel;
 
@@ -39,10 +43,11 @@ class CorridorLine extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final cautious = moneyText(context, corridor.cautious);
     final usual = moneyText(context, corridor.usual);
+    final style = this.style.copyWith(color: color);
     final cautiousStyle = isShort
         ? _amount(style).copyWith(color: colorScheme.error)
         : _amount(style).copyWith(
-            color: colorScheme.onSurfaceVariant,
+            color: color ?? colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w500,
           );
 

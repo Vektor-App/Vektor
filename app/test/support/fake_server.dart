@@ -153,6 +153,9 @@ class FakeServer {
   /// The rows of the transfer rules by id.
   final transferRules = <String, Map<String, Object?>>{};
 
+  /// The rows of the what-if scenarios by id.
+  final scenarios = <String, Map<String, Object?>>{};
+
   /// The rows of the templates by id, and of the apps that are read.
   final templates = <String, Map<String, Object?>>{};
   final notificationSources = <Map<String, Object?>>[];
@@ -178,6 +181,7 @@ class FakeServer {
   final _results = <String, Object?>{};
   final _deletedAccounts = <String>{};
   final _deletedRules = <String>{};
+  final _deletedScenarios = <String>{};
   final _deletedDeviations = <String>{};
   final _deletedTransfers = <String>{};
   final _deletedTemplates = <String>{};
@@ -677,6 +681,32 @@ class FakeServer {
     };
 
     return rule;
+  }
+
+  /// Another one, or another content of the one with this [id]. Gives the id.
+  String addScenario(
+    String name,
+    List<ScenarioChange> changes, {
+    bool isOn = false,
+    String? id,
+  }) {
+    final scenario =
+        id ??
+        '00000000-0000-4000-b006-${'${scenarios.length}'.padLeft(12, '0')}';
+    scenarios[scenario] = {
+      'id': scenario,
+      'name': name,
+      'enabled': scenarios[scenario]?['enabled'] ?? isOn,
+      'changes': [for (final change in changes) change.toJson()],
+    };
+
+    return scenario;
+  }
+
+  void deleteScenario(String id) {
+    scenarios.remove(id);
+    _deletedScenarios.add(id);
+    change();
   }
 
   /// Another one, or another content of the one with this [id].
@@ -1186,6 +1216,8 @@ class FakeServer {
           _upsert('review_items', id, row),
         for (final MapEntry(key: id, value: row) in transferRules.entries)
           _upsert('transfer_rules', id, row),
+        for (final MapEntry(key: id, value: row) in scenarios.entries)
+          _upsert('scenarios', id, row),
         for (final MapEntry(key: id, value: row) in templates.entries)
           _upsert('templates', id, row),
         for (final row in notificationSources)
@@ -1210,6 +1242,7 @@ class FakeServer {
           ('accounts', _deletedAccounts),
           ('transfers', _deletedTransfers),
           ('transfer_rules', _deletedRules),
+          ('scenarios', _deletedScenarios),
           ('templates', _deletedTemplates),
           ('notification_sources', _deletedSources),
           ('deviations', _deletedDeviations),
@@ -2613,6 +2646,28 @@ class FakeServer {
         transferRules.remove(payload['ruleId']);
         _deletedRules.add(payload['ruleId']! as String);
         change();
+
+        return null;
+      case 'saveScenario':
+        final id = addScenario(payload['name']! as String, [
+          for (final change in payload['changes']! as List)
+            ScenarioChange.fromJson(change),
+        ], id: payload['id'] as String?);
+        change();
+
+        return {'scenarioId': id};
+      case 'toggleScenario':
+        scenarios[payload['id']]!['enabled'] = payload['enabled'];
+        change();
+
+        return null;
+      case 'applyScenario':
+        scenarios[payload['id']]!['enabled'] = false;
+        change();
+
+        return null;
+      case 'deleteScenario':
+        deleteScenario(payload['id']! as String);
 
         return null;
       case 'saveTemplate':

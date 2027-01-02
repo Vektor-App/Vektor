@@ -9,6 +9,8 @@ import '../app_card.dart';
 import '../money_text.dart';
 import '../payout/corridor_line.dart';
 import '../payout/payout_text.dart';
+import '../scenarios/layers_legend.dart';
+import '../scenarios/layer_shortfall.dart';
 import '../theme.dart';
 import '../tone.dart';
 import '../warning_block.dart';
@@ -21,6 +23,8 @@ class ForecastChart extends StatelessWidget {
     required this.today,
     required this.isProvisional,
     required this.onSetLine,
+    this.layers = const [],
+    this.legend,
     super.key,
   });
 
@@ -36,6 +40,12 @@ class ForecastChart extends StatelessWidget {
   /// Opens the form of the "people and the unexpected" line. Null when it is
   /// set: without it the forecast is too good.
   final VoidCallback? onSetLine;
+
+  /// Of the scenarios that are on, over the forecast.
+  final List<ScenarioLayer> layers;
+
+  /// Names them.
+  final Widget? legend;
 
   @override
   Widget build(BuildContext context) {
@@ -62,9 +72,13 @@ class ForecastChart extends StatelessWidget {
               ),
             ],
           ),
+          ?legend,
           // One point is no line.
-          if (payouts.length > 1) _Chart(payouts: payouts, today: today),
+          if (payouts.length > 1)
+            _Chart(payouts: payouts, layers: layers, today: today),
           ?_shortfall(context),
+          for (final layer in layers)
+            ?layerShortfall(context, layer, payouts: payouts, today: today),
           if (isProvisional)
             WarningBlock(tone: Tone.info, title: texts.roadUnsent),
           if (onSetLine != null)
@@ -126,11 +140,16 @@ class ForecastChart extends StatelessWidget {
 }
 
 class _Chart extends StatelessWidget {
-  const _Chart({required this.payouts, required this.today});
+  const _Chart({
+    required this.payouts,
+    required this.layers,
+    required this.today,
+  });
 
   static const _height = 140.0;
 
   final List<PayoutView> payouts;
+  final List<ScenarioLayer> layers;
   final LocalDate today;
 
   @override
@@ -156,14 +175,27 @@ class _Chart extends StatelessWidget {
     return Semantics(
       container: true,
       image: true,
-      label: texts.roadChart(
-        amount(from.usual),
-        day(first),
-        amount(to.usual),
-        day(last),
-        amount(from.cautious),
-        amount(to.cautious),
-      ),
+      label: [
+        texts.roadChart(
+          amount(from.usual),
+          day(first),
+          amount(to.usual),
+          day(last),
+          amount(from.cautious),
+          amount(to.cautious),
+        ),
+        for (final ScenarioLayer(:name, :payouts) in layers)
+          if (payouts.lastOrNull?.freeBalance case Corridor(
+            :final usual,
+            :final cautious,
+          ))
+            texts.scenarioChart(
+              name,
+              amount(usual),
+              amount(cautious),
+              day(last),
+            ),
+      ].join(' '),
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -181,6 +213,12 @@ class _Chart extends StatelessWidget {
             ),
             painter: _ChartPainter(
               points: [for (final payout in payouts) payout.freeBalance],
+              layers: [
+                for (final layer in layers)
+                  [for (final payout in layer.payouts) payout.freeBalance],
+              ],
+              layerColor: AppColors.of(context).warn,
+              numberStyle: LayerNumber.numberStyle(context),
               months: [
                 for (final PayoutView(:expectedDate) in payouts)
                   month.format(
@@ -265,6 +303,9 @@ class _SamplePainter extends CustomPainter {
 class _ChartPainter extends CustomPainter {
   _ChartPainter({
     required this.points,
+    required this.layers,
+    required this.layerColor,
+    required this.numberStyle,
     required this.months,
     required this.colorScheme,
     required this.labelStyle,
@@ -273,6 +314,11 @@ class _ChartPainter extends CustomPainter {
   });
 
   final List<Corridor> points;
+
+  /// As many points in each, or none.
+  final List<List<Corridor>> layers;
+  final Color layerColor;
+  final TextStyle numberStyle;
   final List<String> months;
   final ColorScheme colorScheme;
   final TextStyle labelStyle;
@@ -289,10 +335,10 @@ class _ChartPainter extends CustomPainter {
 
     final values = [
       0,
-      for (final Corridor(:usual, :cautious) in points) ...[
-        usual.minor,
-        cautious.minor,
-      ],
+      for (final Corridor(:usual, :cautious) in [
+        ...points,
+        for (final layer in layers) ...layer,
+      ]) ...[usual.minor, cautious.minor],
     ];
     final top = values.reduce(max);
     final low = values.reduce(min);
@@ -301,14 +347,11 @@ class _ChartPainter extends CustomPainter {
         left + edge + (size.width - left - 2 * edge) * i / (points.length - 1);
     double y(int minor) => edge + (bottom - 2 * edge) * (top - minor) / range;
 
-    final usual = [
-      for (final (i, point) in points.indexed)
-        Offset(x(i), y(point.usual.minor)),
+    List<Offset> line(List<Corridor> points, Money Function(Corridor) of) => [
+      for (final (i, point) in points.indexed) Offset(x(i), y(of(point).minor)),
     ];
-    final cautious = [
-      for (final (i, point) in points.indexed)
-        Offset(x(i), y(point.cautious.minor)),
-    ];
+    final usual = line(points, (point) => point.usual);
+    final cautious = line(points, (point) => point.cautious);
 
     canvas
       ..drawPath(
@@ -324,6 +367,31 @@ class _ChartPainter extends CustomPainter {
     _drawLine(canvas, cautious, colorScheme.primary, isDashed: true);
     _drawLine(canvas, usual, colorScheme.primary);
 
+    for (final layer in layers) {
+      _drawLine(
+        canvas,
+        line(layer, (point) => point.cautious),
+        layerColor,
+        isDashed: true,
+      );
+      _drawLine(canvas, line(layer, (point) => point.usual), layerColor);
+    }
+
+    // Over every line, each at another payout: the lines often end at one
+    // place.
+    if (layers.length > 1) {
+      for (final (index, layer) in layers.indexed) {
+        if (layer.isEmpty) continue;
+
+        final i = layer.length - 1 - index % layer.length;
+        _drawNumber(
+          canvas,
+          Offset(x(i), y(layer[i].usual.minor)),
+          '${index + 1}',
+        );
+      }
+    }
+
     final short = points.indexWhere((point) => point.cautious.isNegative);
     if (short >= 0) {
       canvas
@@ -333,6 +401,21 @@ class _ChartPainter extends CustomPainter {
 
     _drawMonths(canvas, size, x, short);
     zero.dispose();
+  }
+
+  void _drawNumber(Canvas canvas, Offset center, String number) {
+    final text = TextPainter(
+      text: TextSpan(text: number, style: numberStyle),
+      textDirection: textDirection,
+    )..layout();
+    canvas.drawCircle(
+      center,
+      LayerNumber.size / 2,
+      Paint()..color = layerColor,
+    );
+    text
+      ..paint(canvas, center - text.size.center(Offset.zero))
+      ..dispose();
   }
 
   /// The most important first, as many as fit.

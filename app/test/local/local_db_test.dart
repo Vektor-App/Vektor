@@ -919,6 +919,33 @@ void main() {
       expect(await db.select(db.sharedHistory).get(), isEmpty);
     });
 
+    test('from the version without the scenarios', () async {
+      await fill();
+      sqlite3.open(file.path)
+        ..execute('DROP TABLE scenarios')
+        ..execute('PRAGMA user_version = 22')
+        ..close();
+
+      final db = await openFile();
+
+      await expectUpgraded(db);
+      await db.applyBatch(
+        const SyncBatch(
+          rev: 7,
+          changes: [
+            Change(
+              entity: 'scenarios',
+              id: _anna,
+              op: ChangeOp.upsert,
+              row: {'id': _anna},
+            ),
+          ],
+          hasMore: false,
+        ),
+      );
+      expect((await db.select(db.scenarios).getSingle()).id, _anna);
+    });
+
     test('from the version without the transactions', () async {
       await fill();
       sqlite3.open(file.path)

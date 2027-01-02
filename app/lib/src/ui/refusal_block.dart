@@ -75,6 +75,7 @@ class RefusalBlock extends StatelessWidget {
           'debts' => texts.moduleOff(texts.debts),
           'secondCurrency' => texts.moduleOff(texts.secondCurrency),
           'sharedExpenses' => texts.moduleOff(texts.sharedExpenses),
+          'scenarios' => texts.moduleOff(texts.scenarios),
           _ => texts.moduleOffRefusal,
         },
         texts.moduleOffText,

@@ -158,6 +158,7 @@ class FeedBuilder {
             besides: canSpend == null
                 ? null
                 : _besides(state, account, balance.available, canSpend, now),
+            firstAt: balance.firstAt,
           ),
     if (state.second case final second?)
       ..._balances(second, null, now, isActive: isActive),

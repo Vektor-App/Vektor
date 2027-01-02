@@ -625,6 +625,47 @@ void main() {
       );
     });
 
+    for (final (name, firstAt, isCounted) in [
+      ('older than the first balance', DateTime.utc(2026, 12, 24, 8, 1), false),
+      (
+        'of the moment of the first balance',
+        DateTime.utc(2026, 12, 24, 8),
+        false,
+      ),
+      ('after the first balance', DateTime.utc(2026, 12, 24, 7, 59), true),
+      ('with a server that does not say which is the first', null, true),
+    ]) {
+      testApp('#129 of one $name says ${isCounted ? '' : 'nothing '}of the '
+          'everyday spending', (tester, app) async {
+        final (:card, cash: _, savings: _) = await openFeed(app);
+        if (firstAt != null) app.server.firstAt[card] = firstAt;
+        app.server.addTransaction(card, -3000, at: beforeBalances);
+        await openDelete(app, '-30.00');
+
+        expect(find.text('Card stays 1,000.00'), findsOneWidget);
+        expect(
+          find.textContaining('count as everyday'),
+          isCounted ? findsOneWidget : findsNothing,
+        );
+      });
+    }
+
+    testApp('#129 follows a first balance that is entered later', (
+      tester,
+      app,
+    ) async {
+      final (:card, cash: _, savings: _) = await openFeed(app);
+      app.server.firstAt[card] = DateTime.utc(2026, 12, 24, 9);
+      app.server.addTransaction(card, -3000, at: beforeBalances);
+      await openDelete(app, '-30.00');
+      expect(find.textContaining('count as everyday'), findsNothing);
+
+      app.server.firstAt[card] = DateTime.utc(2026, 12, 23, 9);
+      app.server.change();
+
+      await app.waitFor(find.text('30.00 will count as everyday spending.'));
+    });
+
     testApp('of one for people of a closed period says that only the reserve '
         'changes', (tester, app) async {
       final (:card, cash: _, savings: _) = await openFeed(app);

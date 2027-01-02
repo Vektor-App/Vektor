@@ -1324,6 +1324,7 @@ class FakeServer {
             null => null,
             final minor => Money(minor, _currencyOf(id)),
           },
+          firstAt: firstAt[id],
         ),
   ];
 
@@ -1756,6 +1757,10 @@ class FakeServer {
 
   /// See `BalanceView.besides`, by the accounts.
   final Map<String, int> besides = {};
+
+  /// See `BalanceView.firstAt`, by the accounts. Empty: a server of an older
+  /// version.
+  final Map<String, DateTime> firstAt = {};
 
   /// This device or another one has archived the account [id].
   void archiveAccount(String id) {

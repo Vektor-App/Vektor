@@ -145,7 +145,10 @@ class BalanceEffect extends StatelessWidget {
           account.type == AccountType.everyday) {
         for (final place in was.where(isIncluded)) {
           final day = dayOf(inTimeZone(place.at, timeZone));
-          if (isInClosedPeriod(shown.feed, day)) continue;
+          final firstAt = balance.firstAt;
+          // An account is counted from its first balance.
+          final isCounted = firstAt == null || place.at.isAfter(firstAt);
+          if (!isCounted || isInClosedPeriod(shown.feed, day)) continue;
 
           everyday = everyday == null ? place.amount : everyday + place.amount;
         }

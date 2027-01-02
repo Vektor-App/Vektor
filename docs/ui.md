@@ -372,6 +372,7 @@ Design artifact [Vektor](https://claude.ai/artifact/Qwafx1rwUQhY2i36pxsYsX), las
 - `UC-16_Import_done`: leads to the review by its kinds, and to the feed. "Lines not read" opens them again, as "Not read and not imported". When the answer to an import was lost, "back" asks first, and the import can be sent again: it is recorded once.
 - Invitations (`UC-22_Pairs_*`): an invitation that waits or was declined says "The ledger will be in CZK" too. When the user no longer has that currency, there is no "Invite again", and a line says why.
 - Ledgers (`UC-23_*`): for a user with two currencies the code stands in the ledgers of both; a ledger in a currency that the user no longer has always shows it.
+- Scenarios (`UC-19_Scenarios_*`): "Apply" can be pressed only for a scenario that is on and has no unsaved changes, because the server applies no other; otherwise the button is disabled and the line under it says what to do first. A refusal because of a closed period names the change and leads to it. The switch in the list has the label "Shown in the feed". Leaving the form with unsaved changes asks first, like the steps of a payout. A scenario is opened from the list with "Open" and deleted in its form. A shortfall that only a scenario has is a `warn` block with its name; the red block of the plan stays. With several scenarios on, their lines are numbered in the chart and named in the payouts.
 
 ## Known gaps
 

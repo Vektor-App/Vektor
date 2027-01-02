@@ -166,6 +166,9 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Shared expenses'));
       await tester.pump();
+      await tester.ensureVisible(find.text('Scenarios'));
+      await tester.tap(find.text('Scenarios'));
+      await tester.pump();
       await tester.tap(find.text('Second currency'));
       await waitFor(tester, find.text('Choose'));
       // In a low window it is under the edge.
@@ -234,7 +237,7 @@ void main() {
           for (final module in tester.widgetList<Switch>(find.byType(Switch)))
             module.value,
         ],
-        [true, true, true],
+        [true, true, true, true],
       );
       await submit(tester);
       await waitFor(tester, find.text('Your accounts'));
@@ -274,7 +277,12 @@ void main() {
           containsPair('threshold_second', 500000),
           containsPair(
             'modules',
-            unorderedEquals(['debts', 'secondCurrency', 'sharedExpenses']),
+            unorderedEquals([
+              'debts',
+              'secondCurrency',
+              'sharedExpenses',
+              'scenarios',
+            ]),
           ),
           containsPair('setup_step', 'done'),
         ]),

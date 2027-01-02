@@ -5,6 +5,7 @@ import 'package:vektor_app/src/ui/main_screen.dart';
 import 'package:vektor_app/src/ui/app_card.dart';
 import 'package:vektor_app/src/ui/chip_field.dart';
 import 'package:vektor_app/src/ui/entry.dart';
+import 'package:vektor_app/src/ui/module_switch.dart';
 import 'package:vektor_app/src/ui/pairs/invite_screen.dart';
 import 'package:vektor_app/src/ui/pairs/pairs_screen.dart';
 import 'package:vektor_app/src/ui/screen_layout.dart';
@@ -627,7 +628,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.text('Answer'), findsNothing);
-    expect(tester.widgetList<Switch>(find.byType(Switch)).last.value, isTrue);
+    expect(
+      tester
+          .widget<ModuleSwitch>(
+            find.widgetWithText(ModuleSwitch, 'Shared expenses'),
+          )
+          .value,
+      isTrue,
+    );
   });
 
   testApp('the joint payers are named beside the modules only with a link', (

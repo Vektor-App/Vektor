@@ -9,18 +9,22 @@ import 'theme.dart';
 class ModuleSwitch extends StatelessWidget {
   const ModuleSwitch({
     required this.title,
-    required this.text,
     required this.value,
     required this.onChanged,
+    this.text,
+    this.semanticsLabel,
     super.key,
   });
 
   final String title;
-  final String text;
+  final String? text;
   final bool value;
 
   /// Null: it cannot be changed.
   final ValueChanged<bool>? onChanged;
+
+  /// Of the [title], where several have the same one.
+  final String? semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -41,13 +45,14 @@ class ModuleSwitch extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(title),
-                  Text(
-                    text,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
+                  Text(title, semanticsLabel: semanticsLabel),
+                  if (text case final text?)
+                    Text(
+                      text,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),

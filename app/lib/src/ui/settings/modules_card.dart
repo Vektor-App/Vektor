@@ -168,6 +168,14 @@ class _ModulesCardState extends State<ModulesCard> with SingleAction {
                       onPressed: _handleAnswer,
                     ),
                   ),
+                ModuleSwitch(
+                  title: texts.scenarios,
+                  text: texts.modulesScenariosText,
+                  value: settings.hasScenarios,
+                  onChanged: isRunning
+                      ? null
+                      : (isOn) => _handleChanged(Module.scenarios, isOn: isOn),
+                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppCard.rowPadding,

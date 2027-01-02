@@ -22,6 +22,7 @@ import '../exchange/exchange_form_screen.dart';
 import '../import/statement_screen.dart';
 import '../notifications/sources_screen.dart';
 import '../pairs/pairs_screen.dart';
+import '../scenarios/scenarios_screen.dart';
 import '../section.dart';
 import '../settings/settings_screen.dart';
 import '../templates/templates_screen.dart';
@@ -273,6 +274,33 @@ class MoreSection extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
+          ),
+        if (settings.hasScenarios)
+          AppCard(
+            hasRows: true,
+            child: StreamBuilder(
+              stream: session.data.scenarios,
+              builder: (context, scenarios) {
+                final count = (scenarios.data ?? const [])
+                    .where((scenario) => scenario.isEnabled)
+                    .length;
+
+                return Entry(
+                  title: texts.scenarios,
+                  text: count == 0 ? null : texts.scenariosOn(count),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ScenariosScreen(
+                        data: session.data,
+                        currency: settings.primaryCurrency!,
+                        timeZone: settings.timeZone!,
+                        onFeed: onFeed,
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         AppCard(

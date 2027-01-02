@@ -5,7 +5,9 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart' hide Split;
 import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/empty_state.dart';
+import 'package:vektor_app/src/ui/money_text.dart';
 import 'package:vektor_app/src/ui/payout/allocation_card.dart';
+import 'package:vektor_app/src/ui/payout/allocation_result.dart';
 import 'package:vektor_app/src/ui/step_bar.dart';
 import 'package:vektor_core/vektor_core.dart';
 
@@ -195,23 +197,124 @@ void main() {
     // In two columns the list is not below.
     expect(find.textContaining('elow'), findsNothing);
     expect(find.text('57.50'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.textContaining('Tap an amount')).dx,
-      closeTo(tester.getTopLeft(find.text('Short by 42.50')).dx, 0.01),
-    );
-    // The hint stays above its card in any window.
     tester.view.physicalSize = const Size(1920, 1080);
     await tester.pump();
-    final hint = tester.getRect(find.textContaining('Tap an amount'));
-    final card = tester.getRect(find.byType(AllocationCard));
-    expect(hint.left, closeTo(card.left + 12, 0.01));
-    expect(card.top, closeTo(hint.bottom + 8, 0.01));
     expectButtonUnder(tester, find.byType(AllocationCard));
     await app.tap(find.text('Confirm without cuts'));
     await app.waitFor(find.text('The payout is confirmed'));
 
     expect(payloadOf(app).containsKey('deviations'), isFalse);
   });
+
+  for (final (received, result) in const [
+    (2500, 'Short by 42.50'),
+    (2542.5, 'Everything fits'),
+    (2700, '157.50 not allocated'),
+  ]) {
+    testApp('S-10 AC-207 "$result" stands under the payout in any window', (
+      tester,
+      app,
+    ) async {
+      await openDialog(app, inflow: received);
+      await next(app, _close);
+      await next(app, _share);
+      final payout = find.byType(AllocationSum);
+      final amounts = find.byType(AllocationCard);
+      // What the payout leaves and where it can go.
+      final under = [
+        find.byType(AllocationResult),
+        if (received == 2700) find.byType(SurplusField),
+      ];
+      expect(find.text(result), findsOneWidget);
+
+      for (final width in const [1920.0, 1200.0, 1000.0, 800.0, 390.0]) {
+        tester.view.physicalSize = Size(width, 1080);
+        await tester.pump();
+        final reason = '$width wide';
+
+        var above = tester.getRect(payout);
+        for (final part in under) {
+          final rect = tester.getRect(part);
+          expect(rect.left, closeTo(above.left, 0.01), reason: reason);
+          expect(rect.top, closeTo(above.bottom + 8, 0.01), reason: reason);
+          above = rect;
+        }
+
+        final card = tester.getRect(amounts);
+        if (width < 800) {
+          expect(card.top, closeTo(above.bottom + 8, 0.01), reason: reason);
+        } else {
+          expect(card.left, greaterThan(above.right), reason: reason);
+          expect(
+            card.top,
+            closeTo(tester.getTopLeft(payout).dy, 0.01),
+            reason: reason,
+          );
+        }
+
+        // The hint is in the card, above the amounts and in line with them.
+        final hint = tester.getRect(find.textContaining('Tap an amount'));
+        final first = tester.getRect(find.text('Mandatory payments'));
+        expect(hint.top, greaterThan(card.top), reason: reason);
+        expect(hint.bottom, lessThan(first.top), reason: reason);
+        expect(hint.left, closeTo(first.left, 0.01), reason: reason);
+      }
+    });
+  }
+
+  for (final locale in const [Locale('en'), Locale('ru'), Locale('uk')]) {
+    for (final (width, textScale, isUnder) in const [
+      (390.0, 1.0, false),
+      (320.0, 2.0, true),
+    ]) {
+      testApp('S-10 the amount of a long name is '
+          '${isUnder ? 'under it' : 'at the right'}, '
+          '$width wide, letters × $textScale, $locale', (tester, app) async {
+        addPayoutPlan(app.server, inflow: 2500);
+        await loadNunito(tester);
+        await app.show(
+          locale: locale,
+          size: Size(width, 844),
+          textScale: textScale,
+        );
+        await app.signIn();
+        final texts = lookupAppLocalizations(locale);
+        await app.waitFor(find.text(texts.payoutConfirm));
+        await app.tap(find.text(texts.payoutConfirm));
+        await app.waitFor(find.text(texts.payoutReceived));
+        await app.tap(find.text(texts.continueAction));
+        await app.waitFor(find.text(texts.payoutAllMarked));
+        await app.tap(find.text(texts.continueAction));
+        await app.waitFor(find.text(texts.payoutNoCuts));
+
+        Rect amountOf(num amount) => tester.getRect(
+          find.descendant(
+            of: find.byType(AllocationCard),
+            matching: find.text(
+              moneyText(
+                tester.element(find.byType(AllocationCard)),
+                euros(amount),
+              ),
+            ),
+          ),
+        );
+        final name = tester.getRect(find.text(texts.payoutLine));
+        final amount = amountOf(300);
+
+        if (isUnder) {
+          expect(amount.top, greaterThan(name.bottom));
+        } else {
+          expect(amount.left, greaterThan(name.right));
+          expect(amount.center.dy, closeTo(name.center.dy, 0.5));
+          for (final other in const [880, 900, 250, 112.5, 57.5]) {
+            expect(amountOf(other).right, closeTo(amount.right, 2.01));
+          }
+        }
+        expect(brokenWords(tester), isEmpty);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
   testApp('S-10 AC-20 what no cut can cover is said', (tester, app) async {
     await openDialog(app);

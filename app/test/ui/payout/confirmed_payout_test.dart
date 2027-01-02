@@ -3,6 +3,8 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart' hide Split;
 import 'package:vektor_app/l10n/app_localizations.dart';
 import 'package:vektor_app/src/ui/accounts/account_list.dart';
+import 'package:vektor_app/src/ui/payout/allocation_card.dart';
+import 'package:vektor_app/src/ui/payout/allocation_result.dart';
 import 'package:vektor_core/vektor_core.dart';
 
 import '../../support/app_harness.dart';
@@ -132,6 +134,46 @@ void main() {
     expect(payloadOf(app)['item'], ItemRef(ids.cushion).toJson());
   });
 
+  for (final (amount, result) in const [
+    (2400, 'Short by 142.50'),
+    (2542.5, 'Everything fits'),
+    (2700, '157.50 not allocated'),
+  ]) {
+    testApp('S-10 AC-207 on the page "$result" stands under the payout', (
+      tester,
+      app,
+    ) async {
+      await openPayout(app, amount);
+      expect(find.text(result), findsOneWidget);
+
+      for (final width in const [1920.0, 1000.0, 390.0]) {
+        tester.view.physicalSize = Size(width, 1080);
+        await tester.pump();
+        final reason = '$width wide';
+
+        final payout = tester.getRect(find.byType(AllocationSum));
+        var above = payout;
+        for (final part in [
+          find.byType(AllocationResult),
+          if (amount == 2700) find.byType(SurplusField),
+        ]) {
+          final rect = tester.getRect(part);
+          expect(rect.left, closeTo(payout.left, 0.01), reason: reason);
+          expect(rect.top, closeTo(above.bottom + 8, 0.01), reason: reason);
+          above = rect;
+        }
+
+        final card = tester.getRect(find.byType(AllocationCard));
+        if (width < 800) {
+          expect(card.top, closeTo(above.bottom + 8, 0.01), reason: reason);
+        } else {
+          expect(card.left, greaterThan(payout.right), reason: reason);
+          expect(card.top, closeTo(payout.top, 0.01), reason: reason);
+        }
+      }
+    });
+  }
+
   testApp('S-10 AC-93 the amount is corrected with a reason', (
     tester,
     app,
@@ -161,6 +203,13 @@ void main() {
     });
     expect(find.textContaining('“A typo”'), findsOneWidget);
     expect(find.text('Short by 100.00'), findsOneWidget);
+    await expectTogether(tester, 'You received', 'What was corrected');
+    tester.view.physicalSize = const Size(1920, 1080);
+    await tester.pump();
+    final corrected = tester.getRect(blockOf(find.text('What was corrected')));
+    final result = tester.getRect(find.byType(AllocationResult));
+    expect(result.left, closeTo(corrected.left, 0.01));
+    expect(result.top, closeTo(corrected.bottom + 8, 0.01));
   });
 
   testApp('S-10 AC-117 another transaction with another amount has a reason', (
